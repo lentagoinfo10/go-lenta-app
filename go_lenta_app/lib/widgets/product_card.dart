@@ -34,11 +34,11 @@ class ProductCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AspectRatio(
-                  aspectRatio: 0.8,
+                Expanded(
                   child: Image.asset(
                     product.image,
-                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => Container(
                       color: const Color(0xFFF1ECE3),
                       alignment: Alignment.center,

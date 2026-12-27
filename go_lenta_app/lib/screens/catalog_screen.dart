@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
+import '../data/promos.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import '../widgets/company_info.dart';
 import '../widgets/product_card.dart';
+import '../widgets/promo_carousel.dart';
 import '../widgets/theme_lang_buttons.dart';
 import 'product_screen.dart';
 
@@ -17,161 +20,158 @@ class CatalogScreen extends StatelessWidget {
     return DefaultTabController(
       length: categories.length,
       child: Scaffold(
-        body: Column(
-          children: [
-                        const _HeroStrip(),
-            const _StatsRow(),
-            TabBar(
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.goldLight
-                  : AppColors.navy,
-              unselectedLabelColor: AppColors.muted,
-              indicatorColor: AppColors.gold,
-              indicatorWeight: 3,
-              labelStyle: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+        body: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            const SliverToBoxAdapter(child: _HeroHeader()),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: PromoCarousel(promos: homePromos, height: 136),
               ),
-              tabs: [for (final category in categories) Tab(text: L10n.t(context, category))],
             ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  for (final category in categories)
-                    _CategoryTab(
-                      category: category,
-                      onOpenDesigner: onOpenDesigner,
-                    ),
-                ],
+            const SliverToBoxAdapter(child: _StatsRow()),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _PinnedTabBar(
+                tabBar: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  labelColor: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.goldLight
+                      : AppColors.navy,
+                  unselectedLabelColor: AppColors.muted,
+                  indicatorColor: AppColors.gold,
+                  indicatorWeight: 3,
+                  labelStyle: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  tabs: [
+                    for (final category in categories)
+                      Tab(text: L10n.t(context, category)),
+                  ],
+                ),
+                color: Theme.of(context).scaffoldBackgroundColor,
               ),
             ),
           ],
+          body: TabBarView(
+            children: [
+              for (final category in categories)
+                _CategoryTab(
+                  key: PageStorageKey(category),
+                  category: category,
+                  onOpenDesigner: onOpenDesigner,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _HeroStrip extends StatelessWidget {
-  const _HeroStrip();
+/// Прилипающая строка категорий: остаётся наверху, когда шапка уезжает вверх.
+class _PinnedTabBar extends SliverPersistentHeaderDelegate {
+  const _PinnedTabBar({required this.tabBar, required this.color});
+
+  final TabBar tabBar;
+  final Color color;
+
+  @override
+  double get minExtent => 48;
+
+  @override
+  double get maxExtent => 48;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Material(
+      color: color,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: tabBar,
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) =>
+      oldDelegate.tabBar != tabBar || oldDelegate.color != color;
+}
+
+/// Шапка: логотип, слоган и быстрые переключатели.
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader();
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
-      child: SizedBox(
-        height: 220,
-        child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/img/hero-golenta.webp',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(color: AppColors.navyDeep),
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  AppColors.navyDeep.withValues(alpha: 0.55),
-                  AppColors.navyDeep.withValues(alpha: 0.88),
-                ],
-              ),
-            ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.navyDeep, AppColors.navy],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.gold,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'GL',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 13,
-                          ),
-                        ),
+                  Image.asset(
+                    'assets/img/logo-white.png',
+                    height: 26,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Text(
+                      'GO LENTA',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
                       ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'GO LENTA',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                      const ThemeLangButtons(color: Colors.white),
-                      const Spacer(),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                          ),
-                        ),
-                        child: Text(
-                          L10n.t(context, 'Скидки до 51%'),
-                          style: TextStyle(
-                            color: AppColors.goldLight,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                   const Spacer(),
-                  Text(
-                    L10n.t(context, 'ИМЕННЫЕ\nВЫПУСКНЫЕ ЛЕНТЫ'),
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                    ),
+                  const ThemeLangButtons(color: Colors.white),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.auto_awesome_rounded,
+                    size: 16,
+                    color: AppColors.goldLight,
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    L10n.t(context, 'от 890 ₸ / за выпускника'),
-                    style: TextStyle(
-                      color: AppColors.goldLight,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      L10n.t(context, 'Яркий финал школьных лет!'),
+                      style: const TextStyle(
+                        color: AppColors.goldLight,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
   }
 }
 
@@ -181,7 +181,7 @@ class _StatsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+      margin: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -225,7 +225,11 @@ class _StatsRow extends StatelessWidget {
 }
 
 class _CategoryTab extends StatelessWidget {
-  const _CategoryTab({required this.category, required this.onOpenDesigner});
+  const _CategoryTab({
+    super.key,
+    required this.category,
+    required this.onOpenDesigner,
+  });
 
   final String category;
   final VoidCallback onOpenDesigner;
@@ -251,7 +255,7 @@ class _CategoryTab extends StatelessWidget {
               crossAxisCount: 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
-              childAspectRatio: 0.58,
+              childAspectRatio: 0.62,
             ),
             delegate: SliverChildBuilderDelegate((context, index) {
               final product = items[index];
@@ -268,7 +272,26 @@ class _CategoryTab extends StatelessWidget {
         ),
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+            child: Text(
+              L10n.t(context, 'Акции'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
+            child: PromoCarousel(
+              promos: promoBanners,
+              height: 128,
+            ),
+          ),
+        ),
+        const SliverToBoxAdapter(child: CompanyInfo()),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             child: FilledButton.icon(
               onPressed: onOpenDesigner,
               icon: const Icon(Icons.brush_outlined, size: 18),

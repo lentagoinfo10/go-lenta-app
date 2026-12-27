@@ -80,6 +80,7 @@ class _DesignerScreenState extends State<DesignerScreen> {
 
   /// Миниатюра показывает весь дизайн целиком: цвет, узоры, кайму и надписи.
   RibbonDesign _presetDesign(DesignPreset preset) => _design.copyWith(
+        kind: RibbonKind.flat,
         ornLeft: preset.left,
         ornRight: preset.right,
         fontIndex: preset.fontIndex,
@@ -152,7 +153,7 @@ class _DesignerScreenState extends State<DesignerScreen> {
     if (!mounted) return;
     showOrderSheet(
       context,
-      orderTitle: 'Именная лента — свой дизайн',
+      orderTitle: '${_design.kind.label} — свой дизайн',
       price: 990,
       initialQty: 15,
       design: _design.summary,
@@ -437,31 +438,63 @@ class _DesignerScreenState extends State<DesignerScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (final kind in RibbonKind.values) ...[
+                if (kind != RibbonKind.values.first) const SizedBox(width: 8),
+                Expanded(child: _kindChip(kind)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
           SizedBox(
-            height: 66,
+            height: _design.kind == RibbonKind.scarf ? 72 : 76,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                const width = 544.0;
+                const boxWidth = 544.0;
+                final isScarf = _design.kind == RibbonKind.scarf;
+                final previewWidth = isScarf
+                    ? constraints.maxWidth.clamp(240.0, 460.0)
+                    : boxWidth;
+                final ribbon = DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    boxShadow: isScarf
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.45),
+                              blurRadius: 16,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                  ),
+                  child: RepaintBoundary(
+                    key: _ribbonKey,
+                    child: RibbonPreview(
+                      design: _design,
+                      width: previewWidth,
+                    ),
+                  ),
+                );
+                if (isScarf) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: ribbon,
+                    ),
+                  );
+                }
                 return SingleChildScrollView(
                   controller: _previewScroll,
                   scrollDirection: Axis.horizontal,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(4),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            blurRadius: 16,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      child: RepaintBoundary(
-                        key: _ribbonKey,
-                        child: RibbonPreview(design: _design, width: width),
+                  child: SizedBox(
+                    width: boxWidth,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: ribbon,
                       ),
                     ),
                   ),
@@ -478,6 +511,36 @@ class _DesignerScreenState extends State<DesignerScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _kindChip(RibbonKind kind) {
+    final selected = _design.kind == kind;
+    return GestureDetector(
+      onTap: () => _set(() => _design = _design.copyWith(kind: kind)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.gold
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected
+                ? AppColors.gold
+                : Colors.white.withValues(alpha: 0.18),
+          ),
+        ),
+        child: Text(
+          L10n.t(context, kind.label),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.navyDeep : Colors.white,
+          ),
+        ),
       ),
     );
   }

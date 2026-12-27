@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../data/catalog.dart';
+import '../data/promos.dart';
 import '../l10n.dart';
 import '../theme.dart';
 import '../widgets/order_sheet.dart';
+import '../widgets/promo_carousel.dart';
 import '../widgets/theme_lang_buttons.dart';
 
 class ProductScreen extends StatelessWidget {
@@ -171,6 +173,13 @@ class ProductScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 22),
+          Text(
+            L10n.t(context, 'Акции'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          const PromoCarousel(promos: promoBanners, height: 128),
         ],
       ),
       bottomNavigationBar: SafeArea(
