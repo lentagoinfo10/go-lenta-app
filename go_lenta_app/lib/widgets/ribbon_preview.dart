@@ -131,12 +131,14 @@ class _ScarfClipper extends CustomClipper<Path> {
   Path getClip(Size size) {
     final w = size.width;
     final h = size.height;
+    // Мягкая волна: лента провисает по центру, края чуть подняты.
     return Path()
-      ..moveTo(0, 0)
-      ..lineTo(w, 0)
-      ..lineTo(w, h)
-      ..quadraticBezierTo(w * 0.75, h * 0.955, w * 0.5, h)
-      ..quadraticBezierTo(w * 0.25, h * 1.045, 0, h)
+      ..moveTo(0, h * 0.02)
+      ..quadraticBezierTo(w * 0.25, 0, w * 0.5, h * 0.01)
+      ..quadraticBezierTo(w * 0.75, h * 0.025, w, 0)
+      ..lineTo(w, h * 0.92)
+      ..quadraticBezierTo(w * 0.75, h * 0.98, w * 0.5, h)
+      ..quadraticBezierTo(w * 0.25, h * 1.02, 0, h * 0.92)
       ..close();
   }
 
@@ -155,31 +157,31 @@ class _ScarfFringePainter extends CustomPainter {
   final double scale;
 
   /// Сколько миллиметров с каждой стороны занимает бахрома.
-  static const edge = 54.0;
+  static const edge = 62.0;
 
   /// Ширина полосы вместе с бахромой, в миллиметрах.
   static const totalWidth = 900 + edge * 2;
 
   /// Высота превью с учётом провиса нитей, в миллиметрах.
-  static const totalHeight = 112.0;
+  static const totalHeight = 118.0;
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = scale;
-    // Мягкая тень под тканью — лента лежит на поверхности.
+    // Мягкая тень под тканью — лента «лежит» на поверхности.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(
           edge * s,
-          12 * s,
+          14 * s,
           900 * s,
-          92 * s,
+          88 * s,
         ),
-        Radius.circular(2 * s),
-      ).shift(Offset(0, 5 * s)),
+        Radius.circular(3 * s),
+      ).shift(Offset(0, 6 * s)),
       Paint()
-        ..color = Colors.black.withValues(alpha: 0.35)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 7 * s),
+        ..color = Colors.black.withValues(alpha: 0.42)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * s),
     );
     _side(canvas, s, left: true);
     _side(canvas, s, left: false);
@@ -188,62 +190,69 @@ class _ScarfFringePainter extends CustomPainter {
   void _side(Canvas canvas, double s, {required bool left}) {
     final dir = left ? -1.0 : 1.0;
     final xEdge = (left ? edge : edge + 900) * s;
-    final bandLeft = (xEdge + (left ? 0 : -26 * s));
-    final bandRect = Rect.fromLTWH(
-      left ? bandLeft : bandLeft,
-      -6 * s,
-      26 * s,
-      112 * s,
+    // Сложенная кромка ткани — небольшой отворот.
+    final foldRect = Rect.fromLTWH(
+      left ? xEdge - 4 * s : xEdge - 10 * s,
+      -4 * s,
+      14 * s,
+      108 * s,
     );
-
-    // Тканина заворачивается на краю: блик и мягкая тень.
     canvas.save();
     canvas.clipRect(
-      Rect.fromLTWH(left ? xEdge : xEdge - 26 * s, 0, 26 * s, 100 * s),
+      Rect.fromLTWH(
+        left ? xEdge - 4 * s : xEdge - 10 * s,
+        0,
+        14 * s,
+        100 * s,
+      ),
     );
     canvas.drawRect(
-      bandRect,
+      foldRect,
       Paint()
         ..shader = LinearGradient(
           begin: left ? Alignment.centerLeft : Alignment.centerRight,
           end: left ? Alignment.centerRight : Alignment.centerLeft,
           colors: [
-            Colors.black.withValues(alpha: 0.20),
-            Colors.white.withValues(alpha: 0.22),
-            Colors.white.withValues(alpha: 0.0),
+            Colors.black.withValues(alpha: 0.28),
+            Colors.white.withValues(alpha: 0.26),
+            Colors.white.withValues(alpha: 0.05),
+            Colors.black.withValues(alpha: 0.18),
           ],
-          stops: const [0, 0.35, 1],
-        ).createShader(bandRect),
+          stops: const [0, 0.22, 0.6, 1],
+        ).createShader(foldRect),
     );
     canvas.restore();
 
-    // Шелковая бахрома: густые тонкие нити разной длины, слегка провисают.
-    final thread = Color.lerp(fill, Colors.white, 0.84)!;
-    const count = 70;
+    // Шелковая бахрома: густые нити разной длины, провисают и слегка волнятся.
+    final thread = Color.lerp(fill, Colors.white, 0.86)!;
+    const count = 96;
     for (var i = 0; i < count; i++) {
       final t = (i + 0.5) / count;
-      final y = (3 + 94 * t) * s;
-      final jitter = math.sin(i * 12.9898) * 0.5 + 0.5;
-      final len = (30 + jitter * 8 + math.sin(t * math.pi) * 6) * s;
-      final droop = (2 + jitter * 5) * s;
+      final y = (2 + 96 * t) * s;
+      final jitter = (math.sin(i * 12.9898) * 0.5 + 0.5);
+      final wave = math.sin(t * math.pi * 2.3 + i * 0.7) * 0.5 + 0.5;
+      final len = (40 + jitter * 22 + wave * 12) * s;
+      final droop = (5 + jitter * 9 + wave * 5) * s;
+      final sway = math.sin(t * math.pi) * 2 * s * (left ? 1 : -1);
       final start = Offset(xEdge - dir * 2 * s, y);
-      final end = Offset(xEdge + dir * len, y + droop);
+      final end = Offset(xEdge + dir * len, y + droop + sway);
       final path = Path()
         ..moveTo(start.dx, start.dy)
         ..quadraticBezierTo(
-          start.dx + dir * len * 0.55,
-          y + droop * 0.25,
+          start.dx + dir * len * 0.5,
+          y + droop * 0.35,
           end.dx,
           end.dy,
         );
+      final alpha = 0.72 + jitter * 0.2;
       canvas.drawPath(
         path,
         Paint()
           ..color = i.isEven
-              ? thread.withValues(alpha: 0.8)
-              : Color.lerp(thread, ink, 0.28)!.withValues(alpha: 0.7)
+              ? thread.withValues(alpha: alpha)
+              : Color.lerp(thread, ink, 0.22)!.withValues(alpha: alpha - 0.08)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = (0.5 + jitter * 0.5) * s
+          ..strokeWidth = (2.2 + jitter * 1.6) * s
           ..strokeCap = StrokeCap.round,
       );
     }
@@ -262,9 +271,10 @@ class _ScarfFoldPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final f in const [0.24, 0.72]) {
+    // Несколько мягких складок и бликов — ткань выглядит объёмной.
+    for (final f in const [0.16, 0.38, 0.62, 0.84]) {
       final x = size.width * f;
-      final w = size.width * 0.075;
+      final w = size.width * 0.09;
       final rect = Rect.fromLTWH(x - w / 2, 0, w, size.height);
       canvas.drawRect(
         rect,
@@ -274,14 +284,28 @@ class _ScarfFoldPainter extends CustomPainter {
             end: Alignment.centerRight,
             colors: [
               Colors.white.withValues(alpha: 0.0),
-              Colors.white.withValues(alpha: 0.13),
-              Colors.black.withValues(alpha: 0.10),
+              Colors.white.withValues(alpha: 0.16),
+              Colors.black.withValues(alpha: 0.12),
               Colors.white.withValues(alpha: 0.0),
             ],
-            stops: const [0, 0.42, 0.58, 1],
+            stops: const [0, 0.38, 0.62, 1],
           ).createShader(rect),
       );
     }
+    // Верхний блик по всей длине — шёлковый отлив.
+    final topRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.35);
+    canvas.drawRect(
+      topRect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.18),
+            Colors.white.withValues(alpha: 0.0),
+          ],
+        ).createShader(topRect),
+    );
   }
 
   @override
