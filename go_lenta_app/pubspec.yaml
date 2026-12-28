@@ -2,7 +2,7 @@ name: go_lenta
 description: "GO LENTA — именные выпускные ленты. Приложение для заказа."
 publish_to: 'none'
 
-version: 1.0.6+7
+version: 1.1.3+11
 
 environment:
   sdk: ^3.9.2
@@ -25,17 +25,16 @@ dev_dependencies:
   flutter_launcher_icons: ^0.14.3
 
 flutter_launcher_icons:
-  android: true
+  # Android uses scalable vector resources under android/app/src/main/res.
+  android: false
   ios: true
   image_path: "assets/icon/app_icon.png"
-  adaptive_icon_background: "#10285A"
-  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   remove_alpha_ios: true
   web:
     generate: true
     image_path: "assets/icon/app_icon.png"
-    background_color: "#10285A"
-    theme_color: "#10285A"
+    background_color: "#040405"
+    theme_color: "#1553E8"
 
 flutter:
   uses-material-design: true
@@ -43,8 +42,12 @@ flutter:
   assets:
     - assets/img/
     - assets/orn/
+    - assets/fonts/manrope-OFL.txt
 
   fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
     - family: MarckScript
       fonts:
         - asset: assets/fonts/MarckScript-Regular.ttf

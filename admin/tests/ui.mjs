@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+import { start } from '../server.mjs';
+
+// Never use the running admin, its credentials or its database.
+const parent = resolve(tmpdir());
+const dataDir = mkdtempSync(join(parent, 'golenta-ui-'));
+const id = () => randomBytes(16).toString('hex');
+let service, browser;
+try {
+  service = await start({ adminPort: 0, appPort: 0, dataDir });
+  const installId = id();
+  const events = ['open', 'view', 'whatsapp'].map(type => ({
+    id: id(), type, at: new Date().toISOString(), lang: 'kk', version: '1.1.3+11',
+    itemId: type === 'open' ? '' : 'fab-style',
+    ...(type === 'whatsapp' ? { quantity: 2, amount: 7580 } : {}),
+  }));
+  const result = await fetch(service.app + '/api/app/events', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ installId, events }),
+  });
+  assert.equal(result.status, 200);
+
+  const executablePath = process.env.CHROME_PATH || [
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    '/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  ].find(path=>existsSync(path));
+  browser = await chromium.launch({executablePath, headless:true});
+  const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, acceptDownloads: true });
+  await page.clock.install();
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('response', response => {
+    if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+  });
+  const ready = () => page.waitForSelector('#main:not([aria-busy]) #page > *');
+  async function route(name, mobile = false) {
+    if (mobile) await page.click('#menu');
+    await page.click('[data-route="' + name + '"]');
+    await page.waitForSelector('[data-route="' + name + '"][aria-current="page"]', { state: 'attached' });
+    await ready();
+  }
+  await page.goto(service.admin);
+  await page.fill('#login input', readFileSync(join(dataDir, 'password.txt'), 'utf8'));
+  await page.click('#login [type=submit]');
+  await ready();
+  await page.click('[data-days="14"]');
+  await page.waitForSelector('[data-days="14"][aria-pressed=true]');
+  await page.click('[data-series=views]');
+  assert.equal(await page.textContent('#chart .chart-readout strong'), '1');
+  const update = await fetch(service.app + '/api/app/events', {
+    method: 'POST', headers: { 'content-type':'application/json' },
+    body: JSON.stringify({installId, events:[{...events[1], id:id()}]}),
+  });
+  assert.equal(update.status, 200);
+  await page.clock.fastForward(21000);
+  await page.waitForSelector('#chart .chart-readout strong:text-is("2")');
+  await page.click('[data-days="30"]');
+  await page.waitForSelector('[data-days="30"][aria-pressed=true]');
+  assert.equal(await page.getAttribute('[data-series=views]', 'aria-pressed'), 'true');
+  assert.equal(await page.locator('.plot-col').count(), 30);
+  await page.click('#theme');
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+
+  await page.keyboard.press('Control+k');
+  await page.fill('#search input', 'STYLE');
+  await page.waitForSelector('#search a[href="#catalog?edit=fab-style"]');
+  await page.click('#search .search-line button');
+  await route('analytics');
+  await page.click('[data-series=opens]');
+  await route('users');
+  assert.ok((await page.textContent('tbody')).includes(installId.slice(0, 12)));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+  assert.match(download.suggestedFilename(), /\.csv$/);
+  assert.ok(readFileSync(await download.path(), 'utf8').includes(installId.slice(0, 12)));
+  await route('inquiries');
+  await page.selectOption('select.status', 'processing');
+  await page.waitForSelector('select.status.processing');
+  await page.click('#refresh');
+  await ready();
+  assert.equal(await page.inputValue('select.status'), 'processing');
+
+  await route('settings');
+  await page.fill('#store-form [name=scarfPrice]', '3225');
+  const [saved] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/api/config') && r.request().method() === 'PUT'),
+    page.click('#store-form [type=submit]'),
+  ]);
+  assert.equal(saved.status(), 200);
+  const config = await (await fetch(service.app + '/api/app/config')).json();
+  assert.equal(config.settings.scarfPrice, 3225);
+  await route('catalog');
+  await page.locator('[data-id="fab-style"] .ce-name').click();
+  await page.fill('[data-editor] [name=price]','3350');
+  await page.click('[data-editor] [type=submit]');
+  await page.waitForSelector('[data-editor][open]', {state:'detached'});
+  const updated = await (await fetch(service.app + '/api/app/config')).json();
+  assert.equal(updated.products.find(p=>p.id==='fab-style').price,3350);
+  assert.equal(updated.settings.scarfPrice,3225);
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const name of ['overview', 'analytics', 'users', 'inquiries', 'catalog', 'accessories', 'promos', 'settings']) {
+    await route(name, true);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 1) errors.push(name + ' horizontal overflow: ' + overflow + 'px');
+  }
+  await page.click('#menu');
+  await page.click('#logout');
+  await page.waitForSelector('#login');
+  await page.reload();
+  await page.waitForSelector('#login');
+  assert.deepEqual(errors, []);
+  console.log('Admin UI passed: login, charts, search, CSV, inquiry, public config, 8 mobile routes and logout.');
+} finally {
+  await browser?.close();
+  await service?.close();
+  assert.equal(dirname(dataDir), parent);
+  assert.ok(dataDir.startsWith(join(parent, 'golenta-ui-')));
+  rmSync(dataDir, { recursive: true, force: true });
+}

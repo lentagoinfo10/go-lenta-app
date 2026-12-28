@@ -1,0 +1,224 @@
+.ce-content { container: inventory / inline-size; min-width: 0; }
+.ce-content [hidden] { display: none !important; }
+.ce-content :is(button, input, select, textarea) { font-family: inherit; }
+.ce-content [data-list], .ce-content button, .ce-content .field { min-width: 0; }
+.ce-content[aria-busy="true"] button { pointer-events: none; opacity: .65; }
+.ce-filters { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.ce-filters .btn { white-space: nowrap; flex: none; }
+.ce-filters select { width: auto; flex: 0 1 188px; background-color: var(--panel); }
+.ce-filters select[data-state] { flex-basis: 164px; }
+.ce-search { display: flex; flex: 1; align-items: center; min-width: 0; position: relative; }
+.ce-search > svg { position: absolute; left: 15px; color: var(--muted); pointer-events: none; }
+.ce-filters .ce-search input { padding-inline-start: 43px; width: 100%; min-width: 0; background-color: var(--panel); }
+
+.ce-content .ce-card { padding: 0; overflow: hidden; }
+.ce-summary, .ce-title, .ce-toolbar, .ce-confirm-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.ce-summary { flex-wrap: wrap; padding: 19px 22px; }
+.ce-summary > strong { display: flex; align-items: center; gap: 9px; font-size: 16px; }
+.ce-summary [data-count] { background: var(--accent-soft); color: var(--accent); border-radius: 9px; font-size: 13px; padding: 3px 8px; }
+.ce-summary [data-total] { font-size: 13px; }
+.ce-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.3fr) minmax(102px, 1fr) minmax(99px, .86fr) 138px 156px;
+  gap: 14px;
+  align-items: center;
+  padding: 13px 22px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+.ce-row:hover, .ce-heading { background: var(--soft); }
+.ce-row > *, .ce-name > span:last-child { overflow-wrap: anywhere; min-width: 0; }
+.ce-heading { font-size: 12px; color: var(--muted); font-weight: 700; }
+.ce-heading span:last-child { text-align: right; padding-inline-end: 9px; }
+.ce-name, .ce-state, .ce-preview, .ce-images button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+.ce-name { display: flex; gap: 14px; align-items: center; border-radius: 10px; }
+.ce-name:hover strong { color: var(--accent); }
+.ce-thumbnail {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.ce-thumbnail img { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: cover; }
+.ce-name small, .ce-price s { display: block; color: var(--muted); margin-top: 3px; font-size: 12px; font-weight: 500; }
+.ce-group { font-weight: 550; }
+.ce-price { font-weight: 750; font-variant-numeric: tabular-nums; }
+.ce-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+  border-radius: 20px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.ce-state[aria-pressed="true"] { background: color-mix(in srgb, var(--good) 10%, transparent); color: var(--good); }
+.ce-state:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.ce-actions { display: flex; gap: 3px; justify-content: flex-end; }
+.ce-actions .icon-btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 11px;
+  box-shadow: none;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+}
+.ce-actions .ce-edit { color: var(--accent); background: var(--accent-soft); }
+.ce-actions .icon-btn:disabled { opacity: .23; cursor: default; }
+.ce-actions .icon-btn:enabled:hover { color: var(--accent); background: var(--accent-soft); }
+.ce-actions .ce-delete:enabled:hover { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.ce-card .empty .btn { margin: 12px auto 0; display: flex; color: var(--accent); }
+
+/* Editors keep the action area in view, including on a narrow phone. */
+.ce-dialog {
+  padding: 0;
+  margin: auto;
+  border-radius: 23px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: 0 22px 85px #08102335;
+  width: min(740px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  overscroll-behavior: contain;
+}
+.ce-dialog::backdrop { background: #08102673; backdrop-filter: blur(4px); }
+.ce-edit-form, .ce-media[open] { display: flex; flex-direction: column; max-height: calc(100dvh - 36px); }
+.ce-title, .ce-toolbar { flex: none; padding: 15px 23px; }
+.ce-title { border-bottom: 1px solid var(--line); }
+.ce-dialog h2 { font-size: 20px; letter-spacing: -.45px; margin: 0; font-weight: 760; }
+.ce-title .ce-close { padding: 0; }
+.ce-fields, .ce-images { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: var(--line) transparent; }
+.ce-fields { padding: 20px 23px 24px; display: grid; gap: 17px; }
+.ce-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ce-dialog :is(input, textarea, select) { min-width: 0; }
+.ce-dialog textarea { resize: vertical; min-height: 62px; line-height: 1.5; }
+.ce-dialog .field { font-size: 13px; font-weight: 700; }
+.ce-dialog .field :is(input, textarea, select) { font-weight: 500; font-size: 14px; }
+.ce-toolbar { justify-content: flex-end; border-top: 1px solid var(--line); }
+.ce-toolbar .btn { white-space: nowrap; }
+.ce-dialog [role="alert"] { font-size: 13px; color: var(--danger); overflow-wrap: anywhere; margin-right: auto; }
+.ce-dialog [role="alert"]:empty { display: none; }
+.ce-detail-info { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 13px; }
+.ce-media-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ce-preview {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  width: 82px;
+  height: 103px;
+  flex: none;
+  background: var(--soft);
+  color: var(--accent);
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.ce-preview:hover { border-color: var(--accent); }
+.ce-preview img { width: 100%; height: 100%; min-height: 0; min-width: 0; object-fit: contain; }
+.ce-choose { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.ce-choose .btn.ghost { color: var(--danger); min-height: 24px; padding: 0; font-size: 12px; }
+.ce-choose small { font-size: 12px; }
+.ce-toggle { display: flex; align-items: center; gap: 9px; margin-left: auto; cursor: pointer; font-weight: 670; font-size: 13px; }
+.ce-toggle input[type=checkbox] {
+  appearance: none;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  width: 41px;
+  height: 24px;
+  min-height: 24px;
+  border-radius: 14px;
+  background: var(--muted);
+  padding: 3px;
+  cursor: pointer;
+}
+.ce-toggle input[type=checkbox]:checked { background: var(--brand); }
+.ce-toggle input::after { content: ""; display: block; background: white; width: 18px; height: 18px; border-radius: 100%; }
+.ce-toggle input:checked::after { transform: translateX(17px); }
+.ce-dialog.ce-confirm { width: min(425px, calc(100vw - 30px)); padding: 24px; }
+.ce-confirm p { font-size: 14px; margin: 12px 0 22px; line-height: 1.6; overflow-wrap: anywhere; }
+.ce-confirm-actions { justify-content: flex-end; flex-wrap: wrap; }
+.ce-media .ce-filters { padding: 16px 22px; margin: 0; }
+.ce-media [role=alert] { padding: 0 22px 14px; }
+.ce-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; padding: 0 22px 22px; }
+.ce-images button { padding: 5px; border: 1px solid var(--line); border-radius: 12px; text-align: center; min-width: 0; }
+.ce-images button:hover, .ce-images button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ce-images img { display: block; width: 100%; aspect-ratio: .87; object-fit: contain; background: var(--soft); border-radius: 8px; }
+.ce-images button span { display: block; font-size: 12px; margin: 7px 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ce-images > .muted { grid-column: 1/-1; padding: 25px 0; text-align: center; }
+
+@container inventory (max-width: 845px) {
+  .ce-content > .ce-filters { display: grid; grid-template-columns: 1fr 1fr auto; }
+  .ce-content > .ce-filters .ce-search { grid-column: 1/-1; }
+  .ce-filters select { min-width: 0; }
+  .ce-heading { display: none; }
+  .ce-row[data-id] {
+    grid-template-columns: minmax(0,1fr) auto auto;
+    grid-template-areas: "name price state" "name group actions";
+    gap: 5px 14px;
+    padding: 13px 18px;
+  }
+  .ce-name { grid-area: name; }
+  .ce-price { grid-area: price; }
+  .ce-group { grid-area: group; font-size: 12px; color: var(--muted); }
+  .ce-state { float: right; }
+  .ce-visibility { grid-area: state; }
+  .ce-actions { grid-area: actions; }
+}
+@container inventory (max-width: 595px) {
+  .ce-content > .ce-filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .ce-content > .ce-filters > .btn { grid-column: 1/-1; }
+  .ce-summary { padding: 14px; }
+  .ce-summary [data-total] { font-size: 12px; }
+  .ce-row[data-id] {
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-areas: "name name" "group price" "state actions";
+    gap: 8px;
+    padding: 14px;
+  }
+  .ce-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px; max-width: 170px; }
+  .ce-thumbnail { width: 50px; height: 50px; }
+  .ce-visibility { justify-self: start; }
+  .ce-actions { gap: 0; }
+  .ce-state { font-size: 11px; padding: 7px; gap: 4px; }
+}
+@container inventory (max-width: 325px) {
+  .ce-row[data-id] { grid-template-areas: "name name" "group price" "state state" "actions actions"; }
+  .ce-actions { justify-self: start; }
+}
+@media (max-width: 650px) {
+  .ce-two { grid-template-columns: 1fr; }
+  .ce-title, .ce-toolbar { padding: 12px 15px; }
+  .ce-toolbar { flex-wrap: wrap; }
+  .ce-toolbar [role=alert] { width: 100%; }
+  .ce-fields { padding: 17px 15px; }
+  .ce-toggle { margin-left: 0; }
+  .ce-dialog h2 { font-size: 18px; }
+  .ce-media .ce-filters { padding: 12px 15px; flex-wrap: wrap; }
+  .ce-media .ce-search { flex-basis: 100%; }
+  .ce-images { padding-inline: 15px; gap: 8px; grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); }
+}

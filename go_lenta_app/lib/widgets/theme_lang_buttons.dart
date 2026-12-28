@@ -1,41 +1,73 @@
 import 'package:flutter/material.dart';
-
 import '../app_state.dart';
 import '../l10n.dart';
 
 class ThemeLangButtons extends StatelessWidget {
   const ThemeLangButtons({super.key, this.color});
-
-  /// Цвет иконок. По умолчанию — цвет текста темы.
   final Color? color;
-
   @override
   Widget build(BuildContext context) {
     final state = AppState.of(context);
-    final iconColor = color ?? Theme.of(context).colorScheme.onSurface;
+    final colors = Theme.of(context).colorScheme;
+    final fg = color ?? colors.onSurface;
+    final outline = BoxDecoration(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(32),
+      border: Border.all(color: colors.outlineVariant),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          icon: Icon(state.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded),
-          color: iconColor,
-          tooltip: L10n.t(context, state.isDark ? 'Светлая тема' : 'Тёмная тема'),
-          onPressed: () => state.toggleDark(),
+          padding: EdgeInsets.zero,
+          tooltip: L10n.t(
+            context,
+            state.isDark ? 'Светлая тема' : 'Тёмная тема',
+          ),
+          icon: Ink(
+            width: 38,
+            height: 38,
+            decoration: outline,
+            child: Icon(
+              state.isDark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
+              size: 19,
+              color: fg,
+            ),
+          ),
+          onPressed: state.toggleDark,
         ),
         PopupMenuButton<AppLanguage>(
-          icon: Icon(Icons.language_rounded, color: iconColor),
+          initialValue: state.language,
           tooltip: L10n.t(context, 'Язык'),
-          onSelected: (lang) => state.setLanguage(lang),
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: AppLanguage.ru,
-              child: Text(L10n.t(context, 'Русский')),
-            ),
-            PopupMenuItem(
-              value: AppLanguage.kk,
-              child: Text('Қазақша'),
-            ),
+          position: PopupMenuPosition.under,
+          onSelected: state.setLanguage,
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: AppLanguage.kk, child: Text('Қазақша')),
+            PopupMenuItem(value: AppLanguage.ru, child: Text('Русский')),
           ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(3, 5, 16, 5),
+            child: Ink(
+              decoration: outline,
+              height: 38,
+              padding: const EdgeInsets.only(left: 12, right: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    state.language == AppLanguage.kk ? 'ҚАЗ' : 'РУС',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      color: fg,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: fg),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );

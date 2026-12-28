@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -6,13 +7,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/designer.dart';
+import '../app_state.dart';
+import '../data/scarf.dart';
 import '../l10n.dart';
-import '../theme.dart';
 import '../widgets/order_sheet.dart';
+import '../widgets/panel.dart';
 import '../widgets/ribbon_preview.dart';
+import '../widgets/scarf_fabric.dart';
+import '../widgets/scarf_showcase.dart';
 import '../widgets/theme_lang_buttons.dart';
 
-/// Конструктор ленты — как раздел «Создайте дизайн ленты сами» на сайте.
 class DesignerScreen extends StatefulWidget {
   const DesignerScreen({super.key});
 
@@ -21,695 +25,283 @@ class DesignerScreen extends StatefulWidget {
 }
 
 class _DesignerScreenState extends State<DesignerScreen> {
-  final _main = TextEditingController(text: 'Jas tulek 2027');
-  final _name = TextEditingController(text: 'Armankyzy Alua');
-  final _school = TextEditingController();
-  final _klass = TextEditingController(text: '11 «А»');
-  final _klass2 = TextEditingController(text: 'КЛАСС');
-  final _previewScroll = ScrollController();
-  final _previewKey = GlobalKey();
+  static const _sections = ['Дизайны', 'Текст', 'Цвет', 'Шрифт', 'Узоры'];
+  static const _initial = RibbonDesign(fillIndex: 20, inkIndex: 2);
+  int get _price {
+    final store = AppState.instance.store;
+    return _isScarf ? store.scarfPrice : store.flatPrice;
+  }
+
+  final _main = TextEditingController(text: _initial.mainText);
+  final _scroll = ScrollController();
   final _ribbonKey = GlobalKey();
 
-  RibbonDesign _design = const RibbonDesign();
-  int _preset = 0;
+  RibbonDesign _design = _initial;
+  int _section = 0;
   bool _textTouched = false;
+  bool _styleTouched = false;
+  bool _opening = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _centerPreview());
+  bool get _isScarf => _design.kind == RibbonKind.scarf;
+
+  void _changeKind(RibbonKind kind) {
+    if (kind == _design.kind) return;
+    final scarf = kind == RibbonKind.scarf;
+    // Match the STYLE colourway until a palette, trim or preset is chosen.
+    _edit(
+      _design.copyWith(
+        kind: kind,
+        fillIndex: _styleTouched ? null : (scarf ? 9 : _initial.fillIndex),
+        border: _styleTouched ? null : (scarf ? '' : _initial.border),
+      ),
+    );
   }
+
+  String _t(String key) => L10n.t(context, key);
+  ColorScheme get _colors => Theme.of(context).colorScheme;
+  TextTheme get _type => Theme.of(context).textTheme;
 
   @override
   void dispose() {
     _main.dispose();
-    _name.dispose();
-    _school.dispose();
-    _klass.dispose();
-    _klass2.dispose();
-    _previewScroll.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  void _centerPreview() {
-    if (!_previewScroll.hasClients) return;
-    final position = _previewScroll.position;
-    if (position.maxScrollExtent <= 0) return;
-    _previewScroll.jumpTo(position.maxScrollExtent * 0.52);
+  void _edit(RibbonDesign design) => setState(() => _design = design);
+
+  RibbonDesign _preset(DesignPreset preset) => _design.copyWith(
+    ornLeft: preset.left,
+    ornRight: preset.right,
+    fontIndex: preset.fontIndex,
+    fillIndex: preset.fillIndex,
+    inkIndex: preset.inkIndex,
+    border: preset.border,
+    flourish: preset.flourish,
+    mainText: _textTouched ? _design.mainText : preset.text,
+  );
+
+  bool _matches(DesignPreset preset) =>
+      _design.ornLeft == preset.left &&
+      _design.ornRight == preset.right &&
+      _design.fontIndex == preset.fontIndex &&
+      _design.fillIndex == preset.fillIndex &&
+      _design.inkIndex == preset.inkIndex &&
+      _design.border == preset.border &&
+      _design.flourish == preset.flourish;
+
+  void _setText(String value) {
+    _textTouched = true;
+    _edit(_design.copyWith(mainText: value));
   }
 
-  void _pickPreset(int index) {
-    final preset = designPresets[index];
-    setState(() {
-      _preset = index;
-      _design = _design.copyWith(
-        ornLeft: preset.left,
-        ornRight: preset.right,
-        fontIndex: preset.fontIndex,
-        fillIndex: preset.fillIndex,
-        inkIndex: preset.inkIndex,
-        border: preset.border,
-        flourish: preset.flourish,
-      );
-      if (!_textTouched) {
-        _main.text = preset.text;
-        _design = _design.copyWith(mainText: preset.text);
-      }
-    });
-  }
-
-  /// Миниатюра показывает весь дизайн целиком: цвет, узоры, кайму и надписи.
-  RibbonDesign _presetDesign(DesignPreset preset) => _design.copyWith(
-        kind: RibbonKind.flat,
-        ornLeft: preset.left,
-        ornRight: preset.right,
-        fontIndex: preset.fontIndex,
-        fillIndex: preset.fillIndex,
-        inkIndex: preset.inkIndex,
-        border: preset.border,
-        flourish: preset.flourish,
-        mainText: _textTouched ? _design.mainText : preset.text,
-      );
-
-  /// Снимает превью ленты в картинку для PDF.
-  /// Сначала пробует превью на экране, потом рисует ленту отдельно.
-  Future<Uint8List?> _captureRibbon() async {
-    final direct = await _captureBoundary(_ribbonKey);
-    if (direct != null) return direct;
-    return _captureOffscreen();
-  }
-
-  Future<Uint8List?> _captureBoundary(GlobalKey key) async {
-    final boundary =
-        key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return null;
+  Future<Uint8List?> _image(GlobalKey key) async {
+    final boundary = key.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || !boundary.hasSize) return null;
+    ui.Image? image;
     try {
-      final image = await boundary.toImage(pixelRatio: 5);
+      image = await boundary.toImage(pixelRatio: 5);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       return data?.buffer.asUint8List();
     } catch (_) {
       return null;
+    } finally {
+      image?.dispose();
     }
   }
 
-  /// Рисует ленту поверх экрана невидимой и снимает картинку.
-  /// Так работает, даже если превью в списке прокручено и не рисуется.
-  Future<Uint8List?> _captureOffscreen() async {
+  Future<Uint8List?> _capture(RibbonDesign design, bool pinned) async {
+    // In landscape the strip may be scrolled out of the viewport and stale.
+    if (pinned) {
+      await WidgetsBinding.instance.endOfFrame;
+      final live = await _image(_ribbonKey);
+      if (live != null || !mounted) return live;
+    }
+    if (!mounted) return null;
     final key = GlobalKey();
-    OverlayEntry? entry;
-    try {
-      entry = OverlayEntry(
-        builder: (_) => Positioned(
-          left: 0,
-          top: 0,
-          child: IgnorePointer(
-            child: Opacity(
-              opacity: 0.01,
-              child: SizedBox(
-                width: 420,
-                child: RepaintBoundary(
-                  key: key,
-                  child: RibbonPreview(design: _design, width: 420),
-                ),
-              ),
+    final entry = OverlayEntry(
+      builder: (_) => Positioned(
+        top: 0,
+        left: 0,
+        width: design.previewSize.width,
+        height: design.previewSize.height,
+        child: IgnorePointer(
+          child: Opacity(
+            opacity: 0.01,
+            child: RepaintBoundary(
+              key: key,
+              child: RibbonPreview(design: design),
             ),
           ),
         ),
-      );
-      Overlay.of(context, rootOverlay: true).insert(entry);
+      ),
+    );
+    Overlay.of(context, rootOverlay: true).insert(entry);
+    try {
       await WidgetsBinding.instance.endOfFrame;
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      // SVGs resolve asynchronously even when the assets are cached.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
       await WidgetsBinding.instance.endOfFrame;
-      return await _captureBoundary(key);
-    } catch (_) {
-      return null;
+      return await _image(key);
     } finally {
-      entry?.remove();
+      entry.remove();
+      entry.dispose();
     }
   }
 
-  Future<void> _openOrder() async {
-    final ribbon = await _captureRibbon();
-    if (!mounted) return;
-    showOrderSheet(
-      context,
-      orderTitle: '${_design.kind.label} — свой дизайн',
-      price: 990,
-      initialQty: 15,
-      design: _design.summary,
-      pdfDesign: _design,
-      pdfRibbon: ribbon,
+  Future<void> _openOrder(bool pinned) async {
+    if (_opening) return;
+    FocusScope.of(context).unfocus();
+    final design = _design.visible;
+    setState(() => _opening = true);
+    try {
+      final ribbon = await _capture(design, pinned);
+      if (!mounted) return;
+      await showOrderSheet(
+        context,
+        itemId: 'design-${design.kind.name}',
+        orderTitle: _t('${design.kind.label} — свой дизайн'),
+        price: _price,
+        initialQty: 15,
+        design: design.summaryFor(_t),
+        pdfDesign: design,
+        pdfRibbon: ribbon,
+      );
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  void _zoom() {
+    FocusScope.of(context).unfocus();
+    showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Theme.of(dialogContext).scaffoldBackgroundColor,
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: LayoutBuilder(
+                  builder: (_, size) {
+                    final portrait = size.maxHeight > size.maxWidth;
+                    final artwork = RibbonPreview(design: _design);
+                    final viewer = InteractiveViewer(
+                      maxScale: _isScarf ? 7 : 5,
+                      child: Center(
+                        child: RotatedBox(
+                          quarterTurns: portrait ? 1 : 0,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: _isScarf
+                                ? CustomPaint(
+                                    painter: const ScarfShadow(),
+                                    child: artwork,
+                                  )
+                                : artwork,
+                          ),
+                        ),
+                      ),
+                    );
+                    return _isScarf
+                        ? DecoratedBox(
+                            decoration: ScarfShowcase.surface(_design),
+                            child: viewer,
+                          )
+                        : viewer;
+                  },
+                ),
+              ),
+              Align(
+                alignment: Alignment.topRight,
+                child: _isScarf
+                    ? const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Material(
+                          color: Color(0xAB14151A),
+                          shape: CircleBorder(),
+                          child: CloseButton(color: Colors.white),
+                        ),
+                      )
+                    : const CloseButton(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final leftOrnament = ornamentByKey(_design.ornLeft);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(L10n.t(context, 'Свой дизайн')),
-        actions: const [ThemeLangButtons()],
-      ),
-      body: Column(
-        children: [
-          _previewCard(),
-          const SizedBox(height: 8),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-              children: [
-                Text(
-                  L10n.t(context, 'Создайте дизайн ленты сами'),
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            L10n.t(context, 'Выберите готовый дизайн, измените надписи — лента меняется сразу. '
-                'Понравилось — оставьте заявку.'),
-            style: TextStyle(fontSize: 13, color: AppColors.muted, height: 1.35),
-          ),
-          const SizedBox(height: 14),
-          _Section(
-            number: 1,
-            title: L10n.t(context, 'Выберите дизайн'),
-            trailing: _pill(L10n.t(context, 'ТОП 5')),
-            child: Column(
-              children: [
-                for (var index = 0; index < designPresets.length; index++)
-                  _presetRow(index),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 2,
-            title: L10n.t(context, 'Надписи'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(L10n.t(context, 'Главная надпись по центру'),
-                    style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final text in mainTextPresets)
-                      _Chip(
-                        label: text,
-                        selected: _main.text == text,
-                        onTap: () {
-                          _textTouched = true;
-                          _main.text = text;
-                          _set(() => _design = _design.copyWith(mainText: text));
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _field(
-                  controller: _main,
-                  label: L10n.t(context, 'Главная надпись'),
-                  onChanged: (value) {
-                    _textTouched = true;
-                    _set(() => _design = _design.copyWith(mainText: value));
-                  },
-                ),
-                const SizedBox(height: 10),
-                _field(
-                  controller: _name,
-                  label: L10n.t(context, 'Верхняя строка — имя выпускника'),
-                  onChanged: (value) =>
-                      _set(() => _design = _design.copyWith(name: value)),
-                ),
-                const SizedBox(height: 10),
-                _field(
-                  controller: _school,
-                  label: L10n.t(context, 'Нижняя строка — школа'),
-                  onChanged: (value) =>
-                      _set(() => _design = _design.copyWith(school: value)),
-                ),
-                const SizedBox(height: 10),
-                _field(
-                  controller: _klass,
-                  label: L10n.t(context, 'Класс — пишется в узоре слева'),
-                  onChanged: (value) =>
-                      _set(() => _design = _design.copyWith(klass: value)),
-                ),
-                if (leftOrnament.hasNameSlot) ...[
-                  const SizedBox(height: 10),
-                  _field(
-                    controller: _klass2,
-                    label: L10n.t(context, 'Надпись на ленточке узора'),
-                    onChanged: (value) =>
-                        _set(() => _design = _design.copyWith(klass2: value)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 3,
-            title: L10n.t(context, 'Шрифт главной надписи'),
-            child: Column(
-              children: [
-                for (var i = 0; i < ribbonFonts.length; i++)
-                  _fontRow(i, ribbonFonts[i]),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 4,
-            title: L10n.t(context, 'Цвет надписи'),
-            child: Row(
-              children: [
-                for (var i = 0; i < inkColors.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(child: _inkTile(i)),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 5,
-            title: L10n.t(context, 'Цвет ленты'),
-            trailing: Text(
-              _design.fill.label,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppColors.navy,
-              ),
-            ),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (var i = 0; i < ribbonColors.length; i++) _swatch(i),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 6,
-            title: L10n.t(context, 'Узоры по краям'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _Hint(L10n.t(context, 'Слева (вместе с классом)')),
-                const SizedBox(height: 8),
-                _ornamentRow(leftOrnaments, _design.ornLeft, true),
-                const SizedBox(height: 14),
-                _Hint(L10n.t(context, 'Справа')),
-                const SizedBox(height: 8),
-                _ornamentRow(rightOrnaments, _design.ornRight, false),
-                const SizedBox(height: 14),
-                _Hint(L10n.t(context, 'Узор с внешней стороны боковых узоров')),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final f in flourishes)
-                      _Chip(
-                        label: f.label,
-                        selected: _design.flourish == f.key,
-                        onTap: () => _set(
-                            () => _design = _design.copyWith(flourish: f.key)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                _Hint(L10n.t(context, 'Кайма сверху и снизу')),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final b in borderStyles)
-                      _Chip(
-                        label: b.label,
-                        selected: _design.border == b.key,
-                        onTap: () => _set(
-                            () => _design = _design.copyWith(border: b.key)),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          _Section(
-            number: 7,
-            title: L10n.t(context, 'Оставить заявку'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  L10n.t(context, 'Ваш дизайн придёт менеджеру в таком виде. Цену и сроки '
-                      'сообщим в WhatsApp.'),
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _design.summary,
-                  style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurface),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: _openOrder,
-                  icon: const Icon(Icons.send_rounded, size: 18),
-                  label: Text(L10n.t(context, 'Отправить заявку')),
-                ),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    L10n.t(context, 'Макет бесплатно. 990 ₸ за выпускника.'),
-                    style: TextStyle(fontSize: 11, color: AppColors.muted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      ),
-      ],
-    ),
-    );
-  }
-
-  void _set(VoidCallback change) => setState(change);
-
-  Widget _previewCard() {
-    return Container(
-      key: _previewKey,
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.navyDeep,
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                L10n.t(context, 'ПРЕВЬЮ ЛЕНТЫ'),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  fontSize: 10,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text(
-                _design.fill.label,
-                style: const TextStyle(
-                  color: AppColors.goldLight,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final kind in RibbonKind.values) ...[
-                if (kind != RibbonKind.values.first) const SizedBox(width: 8),
-                Expanded(child: _kindChip(kind)),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: _design.kind == RibbonKind.scarf ? 72 : 76,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                const boxWidth = 544.0;
-                final isScarf = _design.kind == RibbonKind.scarf;
-                final previewWidth = isScarf
-                    ? constraints.maxWidth.clamp(240.0, 460.0)
-                    : boxWidth;
-                final ribbon = DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    boxShadow: isScarf
-                        ? null
-                        : [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              blurRadius: 16,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                  ),
-                  child: RepaintBoundary(
-                    key: _ribbonKey,
-                    child: RibbonPreview(
-                      design: _design,
-                      width: previewWidth,
-                    ),
-                  ),
-                );
-                if (isScarf) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: ribbon,
+    return DefaultTabController(
+      length: _sections.length,
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 800),
+              child: LayoutBuilder(
+                builder: (context, size) {
+                  final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+                  final previewSpace = _isScarf
+                      ? math.min(size.maxWidth * .5, 270.0)
+                      : 0.0;
+                  final pin =
+                      size.maxHeight >= 480 + previewSpace + 100 * (scale - 1);
+                  final pinFooter = size.maxHeight >= 260 && scale < 2;
+                  final preview = _preview();
+                  return AbsorbPointer(
+                    absorbing: _opening,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: CustomScrollView(
+                            controller: _scroll,
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            slivers: [
+                              SliverToBoxAdapter(child: pin ? null : preview),
+                              PinnedHeaderSliver(
+                                child: Material(
+                                  color: Theme.of(
+                                    context,
+                                  ).scaffoldBackgroundColor,
+                                  child: Column(
+                                    children: [if (pin) preview, _tabs()],
+                                  ),
+                                ),
+                              ),
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    16,
+                                    16,
+                                    24,
+                                  ),
+                                  child: switch (_section) {
+                                    0 => _presets(),
+                                    1 => _inscriptions(),
+                                    2 => AppPanel(child: _palette()),
+                                    3 => _fonts(),
+                                    _ => AppPanel(child: _ornaments()),
+                                  },
+                                ),
+                              ),
+                              if (!pinFooter)
+                                SliverToBoxAdapter(child: _footer(pin)),
+                            ],
+                          ),
+                        ),
+                        if (pinFooter) _footer(pin),
+                      ],
                     ),
                   );
-                }
-                return SingleChildScrollView(
-                  controller: _previewScroll,
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: boxWidth,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: ribbon,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            L10n.t(context, 'Размер ленты 900 × 100 мм · листайте в сторону'),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.45),
-              fontSize: 10.5,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _kindChip(RibbonKind kind) {
-    final selected = _design.kind == kind;
-    return GestureDetector(
-      onTap: () => _set(() => _design = _design.copyWith(kind: kind)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.gold
-              : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected
-                ? AppColors.gold
-                : Colors.white.withValues(alpha: 0.18),
-          ),
-        ),
-        child: Text(
-          L10n.t(context, kind.label),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: selected ? AppColors.navyDeep : Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _presetRow(int index) {
-    final preset = designPresets[index];
-    final selected = index == _preset;
-    return GestureDetector(
-      onTap: () => _pickPreset(index),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? AppColors.navy : Theme.of(context).dividerColor,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: selected ? AppColors.navy : Theme.of(context).colorScheme.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: selected ? AppColors.navy : Theme.of(context).dividerColor,
-                ),
+                },
               ),
-              child: Text(
-                '${preset.number}',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: selected ? Colors.white : AppColors.muted,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: RibbonPreview(design: _presetDesign(preset)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _fontRow(int index, RibbonFont font) {
-    final selected = _design.fontIndex == index;
-    return GestureDetector(
-      onTap: () => _set(() => _design = _design.copyWith(fontIndex: index)),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.navy.withValues(alpha: 0.06) : Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AppColors.navy : Theme.of(context).dividerColor,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Jas tulek',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: font.family,
-                  fontSize: 22,
-                  height: 1.2,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              font.name,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: selected ? AppColors.navy : AppColors.muted,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _inkTile(int index) {
-    final item = inkColors[index];
-    final selected = _design.inkIndex == index;
-    return GestureDetector(
-      onTap: () => _set(() => _design = _design.copyWith(inkIndex: index)),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? AppColors.navy : Theme.of(context).dividerColor,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
-        child: Column(
-          children: [
-            Container(
-              height: 6,
-              width: 44,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
-                gradient: LinearGradient(
-                  colors: [
-                    Color.lerp(item.color, Colors.white, 0.4)!,
-                    item.color,
-                    Color.lerp(item.color, Colors.black, 0.2)!,
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              item.name,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? AppColors.navy : Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _swatch(int index) {
-    final item = ribbonColors[index];
-    final selected = _design.fillIndex == index;
-    final numberColor =
-        item.color.computeLuminance() > 0.55 ? AppColors.navy : Colors.white;
-    return GestureDetector(
-      onTap: () => _set(() => _design = _design.copyWith(fillIndex: index)),
-      child: SizedBox(
-        width: 44,
-        height: 44,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: item.color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: selected ? AppColors.gold : Theme.of(context).dividerColor,
-              width: selected ? 3 : 1,
-            ),
-          ),
-          child: Text(
-            '${item.number}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: numberColor,
             ),
           ),
         ),
@@ -717,232 +309,704 @@ class _DesignerScreenState extends State<DesignerScreen> {
     );
   }
 
-  Widget _ornamentRow(List<Ornament> items, String selectedKey, bool isLeft) {
-    return SizedBox(
-      height: 78,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          final selected = item.key == selectedKey;
-          return GestureDetector(
-            onTap: () => _set(() => isLeft
-                ? _design = _design.copyWith(ornLeft: item.key)
-                : _design = _design.copyWith(ornRight: item.key)),
+  Widget _preview() {
+    final fill = _design.fill;
+    final label = '№${fill.number} ${_t(fill.name)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 8, 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(_t('Свой дизайн'), style: _type.headlineSmall),
+              ),
+              const ThemeLangButtons(),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: AppPanel(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
             child: Column(
               children: [
-                Container(
-                  width: 54,
-                  height: 50,
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppColors.navy.withValues(alpha: 0.06)
-                        : Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: selected ? AppColors.navy : Theme.of(context).dividerColor,
-                      width: selected ? 1.8 : 1,
-                    ),
+                SegmentedButton<RibbonKind>(
+                  expandedInsets: EdgeInsets.zero,
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    textStyle: _type.labelLarge?.copyWith(fontSize: 13),
+                    foregroundColor: _colors.onSurfaceVariant,
+                    selectedForegroundColor: _colors.onPrimaryContainer,
+                    selectedBackgroundColor: _colors.primaryContainer,
+                    side: BorderSide(color: _colors.outlineVariant),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
                   ),
-                  child: Center(
-                    child: item.isEmpty
-                        ? Icon(Icons.block,
-                            size: 20, color: AppColors.muted.withValues(alpha: 0.6))
-                        : SvgPicture.asset(
-                            'assets/orn/orn-${item.key}.svg',
-                            width: 40,
-                            height: 38,
-                            colorFilter: ColorFilter.mode(
-                              selected ? AppColors.navy : AppColors.muted,
-                              BlendMode.srcIn,
-                            ),
-                            fit: BoxFit.contain,
-                          ),
-                  ),
+                  segments: [
+                    for (final kind in RibbonKind.values)
+                      ButtonSegment(
+                        value: kind,
+                        label: Text(
+                          _t(kind.label),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                  ],
+                  selected: {_design.kind},
+                  onSelectionChanged: (selection) =>
+                      _changeKind(selection.single),
                 ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 66,
-                  height: 24,
-                  child: Text(
-                    item.label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      height: 1.15,
-                      color: selected ? AppColors.navy : AppColors.muted,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                const SizedBox(height: 12),
+                Semantics(
+                  button: true,
+                  label:
+                      '${_t("Увеличить ленту")}. $label. ${_design.mainText}',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _zoom,
+                    child: ExcludeSemantics(
+                      child: Column(
+                        children: [
+                          if (_isScarf)
+                            ScarfShowcase(design: _design, overview: _artwork())
+                          else
+                            _artwork(),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  _isScarf
+                                      ? '$label  ·  $scarfSize\n${_t(scarfPrint)}'
+                                      : '$label  ·  900 × 100 ${_t("мм")}',
+                                  style: _type.bodySmall?.copyWith(
+                                    color: _colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: _t('Увеличить ленту'),
+                                onPressed: _zoom,
+                                icon: Icon(
+                                  Icons.open_in_full_rounded,
+                                  size: 18,
+                                  color: _colors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Only the true-size unfolded artwork is captured for the order and PDF.
+  Widget _artwork() => AspectRatio(
+    aspectRatio: _design.previewSize.aspectRatio,
+    child: FittedBox(
+      child: RepaintBoundary(
+        key: _ribbonKey,
+        child: RibbonPreview(design: _design, width: _design.previewSize.width),
       ),
+    ),
+  );
+
+  Widget _tabs() {
+    return TabBar(
+      isScrollable: true,
+      tabAlignment: TabAlignment.start,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      labelStyle: _type.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+      labelColor: Colors.white,
+      unselectedLabelColor: _colors.onSurfaceVariant,
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicatorPadding: const EdgeInsets.symmetric(vertical: 5),
+      indicator: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        color:
+            Theme.of(
+              context,
+            ).filledButtonTheme.style?.backgroundColor?.resolve({}) ??
+            _colors.primary,
+      ),
+      dividerHeight: 0,
+      splashBorderRadius: BorderRadius.circular(24),
+      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+      tabs: [for (final title in _sections) Tab(text: _t(title))],
+      onTap: (index) {
+        FocusScope.of(context).unfocus();
+        setState(() => _section = index);
+        if (_scroll.hasClients) _scroll.jumpTo(0);
+      },
+    );
+  }
+
+  Widget _footer(bool pinned) {
+    final compact =
+        MediaQuery.textScalerOf(context).scale(16) > 20 ||
+        MediaQuery.sizeOf(context).width < 340;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: _colors.outlineVariant)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+        child: Row(
+          children: [
+            if (!compact) ...[
+              Flexible(
+                flex: 2,
+                fit: FlexFit.tight,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$_price ₸',
+                      style: _type.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      _t('за выпускника'),
+                      style: _type.bodySmall?.copyWith(
+                        color: _colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              flex: 3,
+              child: FilledButton(
+                onPressed: _opening ? null : () => _openOrder(pinned),
+                child: _opening
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(
+                        compact
+                            ? '${_t("Заказать")} · $_price ₸'
+                            : _t('Заказать'),
+                        textAlign: TextAlign.center,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _heading(String key) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(
+      _t(key),
+      style: _type.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+    ),
+  );
+
+  Widget _selectionRow({
+    required bool selected,
+    required String label,
+    required VoidCallback onTap,
+    required Widget child,
+  }) {
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: AppPanel(
+          padding: EdgeInsets.zero,
+          radius: 16,
+          child: Material(
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: selected
+                  ? BorderSide(color: _colors.primary, width: 1.5)
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: ExcludeSemantics(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 16,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: child),
+                      const SizedBox(width: 12),
+                      Icon(
+                        selected
+                            ? Icons.check_circle_rounded
+                            : Icons.circle_outlined,
+                        color: selected ? _colors.primary : _colors.outline,
+                        size: 22,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _presets() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading('Готовые дизайны'),
+        for (final preset in designPresets) _presetRow(preset),
+      ],
+    );
+  }
+
+  Widget _presetRow(DesignPreset preset) {
+    final design = _preset(preset);
+    final selected = _matches(preset);
+    return _selectionRow(
+      selected: selected,
+      label:
+          '${_t("Дизайны")} ${preset.number}, ${_t(design.fill.name)}, ${design.mainText}',
+      onTap: () {
+        _styleTouched = true;
+        if (_main.text != design.mainText) _main.text = design.mainText;
+        _edit(design);
+      },
+      child: Row(
+        children: [
+          Text(
+            preset.number.toString().padLeft(2, '0'),
+            style: _type.labelMedium?.copyWith(
+              color: selected ? _colors.primary : _colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: RibbonPreview(design: design, miniature: true)),
+        ],
+      ),
+    );
+  }
+
+  Widget _inscriptions() {
+    final left = ornamentByKey(_design.ornLeft);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _field(
+          label: _isScarf ? 'Надпись слева' : 'Главная надпись',
+          controller: _main,
+          onChanged: _setText,
+          suffix: PopupMenuButton<String>(
+            tooltip: _t('Готовые надписи'),
+            icon: const Icon(Icons.expand_more_rounded),
+            initialValue: _main.text,
+            itemBuilder: (_) => [
+              for (final text in mainTextPresets)
+                PopupMenuItem(value: text, child: Text(text)),
+            ],
+            onSelected: (text) {
+              _main.text = text;
+              _setText(text);
+            },
+          ),
+        ),
+        if (_design.usesFontFallback)
+          _hint('Для некоторых букв используется запасной шрифт.'),
+        _field(
+          label: _isScarf ? 'Имя справа' : 'Имя выпускника',
+          initial: _design.name,
+          onChanged: (value) => _edit(_design.copyWith(name: value)),
+        ),
+        _field(
+          label: _isScarf ? 'Школа справа' : 'Школа',
+          initial: _design.school,
+          onChanged: (value) => _edit(_design.copyWith(school: value)),
+          last: left.isEmpty,
+        ),
+        if (!left.isEmpty)
+          _field(
+            label: 'Класс',
+            initial: _design.klass,
+            onChanged: (value) => _edit(_design.copyWith(klass: value)),
+            last: !left.hasNameSlot,
+          ),
+        if (left.hasNameSlot)
+          _field(
+            label: 'Надпись на ленточке узора',
+            initial: _design.klass2,
+            onChanged: (value) => _edit(_design.copyWith(klass2: value)),
+            last: true,
+          ),
+      ],
     );
   }
 
   Widget _field({
-    required TextEditingController controller,
     required String label,
     required ValueChanged<String> onChanged,
+    String? initial,
+    TextEditingController? controller,
+    Widget? suffix,
+    bool last = false,
   }) {
+    return Padding(
+      key: ValueKey(label),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextFormField(
+        controller: controller,
+        initialValue: initial,
+        onChanged: onChanged,
+        textInputAction: last ? TextInputAction.done : TextInputAction.next,
+        textCapitalization: TextCapitalization.sentences,
+        scrollPadding: const EdgeInsets.fromLTRB(16, 80, 16, 24),
+        decoration: InputDecoration(
+          labelText: _t(label),
+          suffixIcon: suffix,
+          floatingLabelBehavior: FloatingLabelBehavior.always,
+        ),
+      ),
+    );
+  }
+
+  Widget _hint(String key) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Text(
+      _t(key),
+      style: _type.bodySmall?.copyWith(color: _colors.onSurfaceVariant),
+    ),
+  );
+
+  Widget _fonts() {
+    final sample = _design.mainText.trim().isEmpty
+        ? mainTextPresets.first
+        : _design.mainText;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-        ),
-        const SizedBox(height: 4),
-        TextField(
-          controller: controller,
-          onChanged: onChanged,
-          style: const TextStyle(fontSize: 14),
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        _heading(_isScarf ? 'Шрифт надписей' : 'Шрифт главной надписи'),
+        if (_design.usesFontFallback)
+          _hint('Для некоторых букв используется запасной шрифт.'),
+        for (final (index, font) in ribbonFonts.indexed)
+          _selectionRow(
+            selected: index == _design.fontIndex,
+            label: font.name,
+            onTap: () => _edit(_design.copyWith(fontIndex: index)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sample,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                  style: _design
+                      .copyWith(fontIndex: index)
+                      .lettering
+                      .copyWith(
+                        fontSize: 25,
+                        height: 1.35,
+                        color: _colors.onSurface,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  font.name,
+                  style: _type.bodySmall?.copyWith(
+                    color: _colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
+      ],
+    );
+  }
+
+  Widget _palette() {
+    final a = _design.ink.color.computeLuminance() + 0.05;
+    final b = _design.fill.color.computeLuminance() + 0.05;
+    final contrast = math.max(a, b) / math.min(a, b);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _heading('Цвет надписи'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            for (final (index, ink) in inkColors.indexed)
+              _swatch(
+                color: ink.color,
+                label: _t(ink.name),
+                selected: _design.inkIndex == index,
+                onTap: () => _edit(_design.copyWith(inkIndex: index)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (contrast < 2.3)
+          _hint('Цвета сливаются. Попробуйте другой цвет надписи.'),
+        _heading('Цвет ленты'),
+        Wrap(
+          spacing: 4,
+          runSpacing: 6,
+          children: [
+            for (final (index, fill) in ribbonColors.indexed)
+              _swatch(
+                color: fill.color,
+                label: '№${fill.number} ${_t(fill.name)}',
+                number: fill.number,
+                selected: _design.fillIndex == index,
+                onTap: () {
+                  _styleTouched = true;
+                  _edit(_design.copyWith(fillIndex: index));
+                },
+              ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _pill(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.gold.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-          color: AppColors.gold,
-          letterSpacing: 0.6,
-        ),
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({
-    required this.number,
-    required this.title,
-    required this.child,
-    this.trailing,
-  });
-
-  final int number;
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: AppColors.navy,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  '$number',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+  Widget _swatch({
+    required Color color,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+    int? number,
+  }) {
+    final foreground = color.computeLuminance() > 0.18
+        ? Colors.black
+        : Colors.white;
+    return Semantics(
+      selected: selected,
+      label: label,
+      button: true,
+      child: Tooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(24),
+          child: ExcludeSemantics(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? _colors.primary : Colors.transparent,
+                      width: 2,
+                    ),
+                  ),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: color,
+                      border: Border.all(
+                        color: _colors.onSurface.withValues(alpha: 0.15),
+                      ),
+                    ),
+                    child: selected
+                        ? Icon(Icons.check_rounded, color: foreground, size: 22)
+                        : number == null
+                        ? null
+                        : Text(
+                            '$number',
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              color: foreground,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (trailing != null) trailing!,
-            ],
-          ),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(fontSize: 12, color: AppColors.muted),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.navy : Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? AppColors.navy : Theme.of(context).dividerColor),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : Theme.of(context).colorScheme.onSurface,
+                if (number == null) ...[
+                  const SizedBox(width: 4),
+                  Text(label, style: _type.bodySmall),
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _ornaments() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _ornamentOptions(
+          'Узор слева',
+          leftOrnaments,
+          _design.ornLeft,
+          (key) => _edit(_design.copyWith(ornLeft: key)),
+        ),
+        _ornamentOptions(
+          'Узор справа',
+          rightOrnaments,
+          _design.ornRight,
+          (key) => _edit(_design.copyWith(ornRight: key)),
+        ),
+        _heading('Внешний узор'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final f in flourishes)
+              _choice(
+                f.label,
+                f.key == _design.flourish,
+                () => _edit(_design.copyWith(flourish: f.key)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        _heading('Кайма'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final b in borderStyles)
+              _choice(b.label, b.key == _design.border, () {
+                _styleTouched = true;
+                _edit(_design.copyWith(border: b.key));
+              }),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _ornamentOptions(
+    String label,
+    List<Ornament> choices,
+    String selectedKey,
+    ValueChanged<String> select,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _t(label),
+                style: _type.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                _t(ornamentByKey(selectedKey).label),
+                textAlign: TextAlign.end,
+                style: _type.bodySmall?.copyWith(
+                  color: _colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final ornament in choices)
+              Semantics(
+                button: true,
+                selected: ornament.key == selectedKey,
+                child: Tooltip(
+                  message: _t(ornament.label),
+                  child: InkWell(
+                    onTap: () => select(ornament.key),
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 56,
+                      height: 56,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: ornament.key == selectedKey
+                            ? _colors.primaryContainer
+                            : _colors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          width: 1.5,
+                          color: ornament.key == selectedKey
+                              ? _colors.primary
+                              : _colors.outlineVariant,
+                        ),
+                      ),
+                      child: ornament.isEmpty
+                          ? Icon(
+                              Icons.block_rounded,
+                              size: 22,
+                              color: _colors.onSurfaceVariant,
+                            )
+                          : SvgPicture.asset(
+                              'assets/orn/orn-${ornament.key}.svg',
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.contain,
+                              colorFilter: ColorFilter.mode(
+                                ornament.key == selectedKey
+                                    ? _colors.primary
+                                    : _colors.onSurface,
+                                BlendMode.srcIn,
+                              ),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+
+  Widget _choice(String label, bool selected, VoidCallback onTap) => ChoiceChip(
+    label: Text(_t(label)),
+    selected: selected,
+    showCheckmark: false,
+    selectedColor: _colors.primary,
+    backgroundColor: Colors.transparent,
+    labelStyle: _type.labelLarge?.copyWith(
+      color: selected ? _colors.onPrimary : _colors.onSurface,
+    ),
+    side: BorderSide(
+      color: selected ? _colors.primary : _colors.outlineVariant,
+    ),
+    onSelected: (_) => onTap(),
+  );
 }

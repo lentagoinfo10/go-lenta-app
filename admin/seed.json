@@ -1,0 +1,904 @@
+{
+  "revision": 1,
+  "products": [
+    {
+      "id": "s-lenta",
+      "category": 0,
+      "title": "Именная лента",
+      "titleKk": "Есім жазылған лента",
+      "price": 990,
+      "oldPrice": 1890,
+      "image": "assets/img/combo-atauly.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-std1",
+      "category": 0,
+      "title": "STANDART 1",
+      "titleKk": "STANDART 1",
+      "price": 1390,
+      "oldPrice": 2190,
+      "image": "assets/img/combo-standart-1.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик (стандарт)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Қоңырау (стандарт)"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента и колокольчик"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента мен қоңырау сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-std2",
+      "category": 0,
+      "title": "STANDART 2",
+      "titleKk": "STANDART 2",
+      "price": 1890,
+      "oldPrice": 2490,
+      "image": "assets/img/combo-standart-2.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Погон с цепью (стандарт)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы погон (стандарт)"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-easy",
+      "category": 0,
+      "title": "EASY",
+      "titleKk": "EASY",
+      "price": 2090,
+      "oldPrice": 2790,
+      "image": "assets/img/combo-easy.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик (стандарт)",
+        "Погон с цепью (стандарт)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Қоңырау (стандарт)",
+        "Шынжырлы погон (стандарт)"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента, колокольчик и погон"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента, қоңырау және погон сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-vip",
+      "category": 0,
+      "title": "VIP",
+      "titleKk": "VIP",
+      "price": 2490,
+      "oldPrice": 3990,
+      "image": "assets/img/combo-vip.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик с цепью",
+        "Погон с цепью (стандарт)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы қоңырау",
+        "Шынжырлы погон (стандарт)"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента, колокольчик с цепью и погон"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента, шынжырлы қоңырау және погон сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-premium",
+      "category": 0,
+      "title": "PREMIUM",
+      "titleKk": "PREMIUM",
+      "price": 2990,
+      "oldPrice": 4790,
+      "image": "assets/img/combo-premium.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик с цепью",
+        "Погон с цепью (стандарт)",
+        "Стразы в подарок (на всю надпись)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы қоңырау",
+        "Шынжырлы погон (стандарт)",
+        "Жазудың барлығын жылтыр таспен тегін безендіреміз"
+      ],
+      "gifts": [
+        "От 15 шт — учителю полное комбо",
+        "Подарок: статуэтка или брелок-пазл"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге толық жиынтық сыйлаймыз",
+        "Сыйлыққа мүсінше немесе пазл-салпыншақ беріледі"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "s-luxury",
+      "category": 0,
+      "title": "LUXURY",
+      "titleKk": "LUXURY",
+      "price": 4190,
+      "oldPrice": 6390,
+      "image": "assets/img/combo-luxury.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик с цепью",
+        "Погон с цепью (стандарт)",
+        "Стразы в подарок (на всю надпись)",
+        "Банты со стразами и бабочка"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы қоңырау",
+        "Шынжырлы погон (стандарт)",
+        "Жазудың барлығын жылтыр таспен тегін безендіреміз",
+        "Жылтыр тасты банттар мен көбелек галстук"
+      ],
+      "gifts": [
+        "От 15 шт — учителю полное комбо",
+        "Подарок: флаг класса или сердца на память"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге толық жиынтық сыйлаймыз",
+        "Естелікке сынып туын немесе жүрекшелер сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-lenta",
+      "category": 1,
+      "title": "Именная лента",
+      "titleKk": "Есім жазылған лента",
+      "price": 890,
+      "oldPrice": 1790,
+      "image": "assets/img/c4-atauly.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-1",
+      "category": 1,
+      "title": "Комбо 1",
+      "titleKk": "Комбо 1",
+      "price": 1090,
+      "oldPrice": 2240,
+      "image": "assets/img/c4-1.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик (стандарт)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Қоңырау (стандарт)"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента и колокольчик"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента мен қоңырау сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-2",
+      "category": 1,
+      "title": "Комбо 2",
+      "titleKk": "Комбо 2",
+      "price": 1790,
+      "oldPrice": 2790,
+      "image": "assets/img/c4-2.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Пышные банты (2 шт) или бабочка"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Екі үлпілдек бант немесе көбелек галстук"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента и колокольчик"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента мен қоңырау сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-3",
+      "category": 1,
+      "title": "Комбо 3",
+      "titleKk": "Комбо 3",
+      "price": 1990,
+      "oldPrice": 3790,
+      "image": "assets/img/c4-3.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик (стандарт)",
+        "Пышные банты (2 шт) или бабочка"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Қоңырау (стандарт)",
+        "Екі үлпілдек бант немесе көбелек галстук"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента и колокольчик"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента мен қоңырау сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-4",
+      "category": 1,
+      "title": "Комбо 4",
+      "titleKk": "Комбо 4",
+      "price": 2390,
+      "oldPrice": 4190,
+      "image": "assets/img/c4-4.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик с цепью",
+        "Пышные банты (2 шт) или бабочка",
+        "Стразы (на всю надпись)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы қоңырау",
+        "Екі үлпілдек бант немесе көбелек галстук",
+        "Жазудың барлығына жылтыр тас тағылады"
+      ],
+      "gifts": [
+        "От 15 шт — учителю лента и колокольчик с цепью"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге лента мен шынжырлы қоңырау сыйлаймыз"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "j-5",
+      "category": 1,
+      "title": "Комбо 5",
+      "titleKk": "Комбо 5",
+      "price": 2790,
+      "oldPrice": 4790,
+      "image": "assets/img/c4-5.webp",
+      "visible": true,
+      "includes": [
+        "Лента (именная)",
+        "Колокольчик с цепью",
+        "Погон с цепью (стандарт)",
+        "Пышные банты (2 шт) или бабочка",
+        "Стразы (на всю надпись)"
+      ],
+      "includesKk": [
+        "Есім жазылған лента",
+        "Шынжырлы қоңырау",
+        "Шынжырлы погон (стандарт)",
+        "Екі үлпілдек бант немесе көбелек галстук",
+        "Жазудың барлығына жылтыр тас тағылады"
+      ],
+      "gifts": [
+        "От 15 шт — учителю полное комбо",
+        "Подарок: статуэтка"
+      ],
+      "giftsKk": [
+        "Кемінде 15 дана алсаңыз, мұғалімге толық жиынтық сыйлаймыз",
+        "Сыйлыққа мүсінше беріледі"
+      ],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "sat-1",
+      "category": 2,
+      "title": "Комплект 1",
+      "titleKk": "1-жиынтық",
+      "price": 1690,
+      "oldPrice": 3090,
+      "image": "assets/img/satin-1.webp",
+      "visible": true,
+      "includes": [
+        "Сатиновая шарф-лента (именная)",
+        "Классический колокольчик"
+      ],
+      "includesKk": [
+        "Есім жазылған сәтен шарф-лента",
+        "Классикалық қоңырау"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "sat-2",
+      "category": 2,
+      "title": "Комплект 2",
+      "titleKk": "2-жиынтық",
+      "price": 1890,
+      "oldPrice": 3790,
+      "image": "assets/img/satin-2.webp",
+      "visible": true,
+      "includes": [
+        "Сатиновая шарф-лента с бахромой (именная)",
+        "Классический колокольчик"
+      ],
+      "includesKk": [
+        "Есім жазылған шашақты сәтен шарф-лента",
+        "Классикалық қоңырау"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "sat-3",
+      "category": 2,
+      "title": "Комплект 3",
+      "titleKk": "3-жиынтық",
+      "price": 2290,
+      "oldPrice": 4090,
+      "image": "assets/img/satin-3.webp",
+      "visible": true,
+      "includes": [
+        "Сатиновая шарф-лента с кисточкой (именная)",
+        "Колокольчик с клипсой (с цепью)"
+      ],
+      "includesKk": [
+        "Есім жазылған шоқ шашақты сәтен шарф-лента",
+        "Қыстырғышы мен шынжыры бар қоңырау"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "sat-4",
+      "category": 2,
+      "title": "Комплект 4",
+      "titleKk": "4-жиынтық",
+      "price": 2490,
+      "oldPrice": 4390,
+      "image": "assets/img/satin-4.webp",
+      "visible": true,
+      "includes": [
+        "Сатиновая шарф-лента с бахромой и окантовкой (именная)",
+        "Классический колокольчик"
+      ],
+      "includesKk": [
+        "Есім жазылған, жиегі көмкерілген шашақты сәтен шарф-лента",
+        "Классикалық қоңырау"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "sat-5",
+      "category": 2,
+      "title": "Комплект 5",
+      "titleKk": "5-жиынтық",
+      "price": 2690,
+      "oldPrice": 4790,
+      "image": "assets/img/satin-5.webp",
+      "visible": true,
+      "includes": [
+        "Сатиновая шарф-лента с кисточкой (именная)",
+        "Ленточный бант / бабочка"
+      ],
+      "includesKk": [
+        "Есім жазылған шоқ шашақты сәтен шарф-лента",
+        "Лентадан жасалған бант немесе көбелек галстук"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "fab-fringe",
+      "category": 3,
+      "title": "Тканевая лента с бахромой",
+      "titleKk": "Шашақты мата лента",
+      "price": 3790,
+      "oldPrice": 7490,
+      "image": "assets/img/fabric-fringe.webp",
+      "visible": true,
+      "includes": [
+        "Тканевая лента (именная)",
+        "Бахрома"
+      ],
+      "includesKk": [
+        "Есім жазылған мата лента",
+        "Шашақ"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "Бахрома отдельно: 1 390 ₸",
+      "noteKk": "Шашақты бөлек алсаңыз, бағасы 1 390 ₸"
+    },
+    {
+      "id": "fab-style",
+      "category": 3,
+      "title": "Комплект STYLE",
+      "titleKk": "STYLE жиынтығы",
+      "price": 3790,
+      "oldPrice": 7390,
+      "image": "assets/img/fabric-style.webp",
+      "visible": true,
+      "includes": [
+        "Тканевая шарф-лента с кисточкой (именная)"
+      ],
+      "includesKk": [
+        "Есім жазылған шоқ шашақты мата шарф-лента"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "fab-elegance",
+      "category": 3,
+      "title": "Комплект ELEGANCE",
+      "titleKk": "ELEGANCE жиынтығы",
+      "price": 3850,
+      "oldPrice": 7590,
+      "image": "assets/img/fabric-elegance.webp",
+      "visible": true,
+      "includes": [
+        "Тканевая шарф-лента с бахромой (именная)"
+      ],
+      "includesKk": [
+        "Есім жазылған шашақты мата шарф-лента"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "fab-premium",
+      "category": 3,
+      "title": "Комплект PREMIUM",
+      "titleKk": "PREMIUM жиынтығы",
+      "price": 4290,
+      "oldPrice": 8790,
+      "image": "assets/img/fabric-premium.webp",
+      "visible": true,
+      "includes": [
+        "Тканевая шарф-лента с кисточкой (именная)",
+        "Колокольчик с клипсой (с цепью)"
+      ],
+      "includesKk": [
+        "Есім жазылған шоқ шашақты мата шарф-лента",
+        "Қыстырғышы мен шынжыры бар қоңырау"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "fab-classic",
+      "category": 3,
+      "title": "Комплект CLASSIC",
+      "titleKk": "CLASSIC жиынтығы",
+      "price": 4790,
+      "oldPrice": 9190,
+      "image": "assets/img/fabric-classic.webp",
+      "visible": true,
+      "includes": [
+        "Тканевая шарф-лента с бахромой и окантовкой (именная)"
+      ],
+      "includesKk": [
+        "Есім жазылған, жиегі көмкерілген шашақты мата шарф-лента"
+      ],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-lenta",
+      "category": 4,
+      "title": "Именная лента",
+      "titleKk": "Есім жазылған лента",
+      "price": 990,
+      "oldPrice": 1890,
+      "image": "assets/img/item-atauly-lenta.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bell-std",
+      "category": 5,
+      "title": "Колокольчик (стандарт)",
+      "titleKk": "Қоңырау (стандарт)",
+      "price": 390,
+      "oldPrice": 690,
+      "image": "assets/img/item-bell-std.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bell-clip",
+      "category": 5,
+      "title": "Колокольчик на клипсе",
+      "titleKk": "Қыстырғышты қоңырау",
+      "price": 600,
+      "oldPrice": 990,
+      "image": "assets/img/item-bell-clip.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bell-chain-std",
+      "category": 5,
+      "title": "Колокольчик цепь (стандарт)",
+      "titleKk": "Шынжырлы қоңырау (стандарт)",
+      "price": 400,
+      "oldPrice": 990,
+      "image": "assets/img/item-bell-chain-std.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bell-chain",
+      "category": 5,
+      "title": "Колокольчик с цепью",
+      "titleKk": "Шынжырлы қоңырау",
+      "price": 750,
+      "oldPrice": 1290,
+      "image": "assets/img/item-bell-chain.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bell-chain-name",
+      "category": 5,
+      "title": "Колокольчик с цепью (с именем)",
+      "titleKk": "Есім жазылған шынжырлы қоңырау",
+      "price": 850,
+      "oldPrice": 1390,
+      "image": "assets/img/item-bell-chain-name.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-pogon-std",
+      "category": 7,
+      "title": "Погон с цепью (стандарт)",
+      "titleKk": "Шынжырлы погон (стандарт)",
+      "price": 990,
+      "oldPrice": 1890,
+      "image": "assets/img/item-pogon-std.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-pogon-name",
+      "category": 7,
+      "title": "Погон с цепью (с именем)",
+      "titleKk": "Есім жазылған шынжырлы погон",
+      "price": 1190,
+      "oldPrice": 2090,
+      "image": "assets/img/item-pogon-name.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bant-pair",
+      "category": 6,
+      "title": "Бантики парные (2 шт)",
+      "titleKk": "Жұп бант (2 дана)",
+      "price": 1190,
+      "oldPrice": 2090,
+      "image": "assets/img/item-bant-pair.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-babochka",
+      "category": 6,
+      "title": "Бабочка / галстук",
+      "titleKk": "Көбелек галстук / галстук",
+      "price": 1190,
+      "oldPrice": 2190,
+      "image": "assets/img/item-babochka.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bant",
+      "category": 6,
+      "title": "Бант обычный",
+      "titleKk": "Қарапайым бант",
+      "price": 1090,
+      "oldPrice": 1990,
+      "image": "assets/img/item-bant.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bant-stone",
+      "category": 6,
+      "title": "Бант с камнями",
+      "titleKk": "Таспен безендірілген бант",
+      "price": 1290,
+      "oldPrice": 2290,
+      "image": "assets/img/item-bant-stone.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bant-strass",
+      "category": 6,
+      "title": "Бант со стразами",
+      "titleKk": "Жылтыр тасты бант",
+      "price": 1490,
+      "oldPrice": 2490,
+      "image": "assets/img/item-bant-strass.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    },
+    {
+      "id": "a-bant-swarovski",
+      "category": 6,
+      "title": "Бант «Сваровски»",
+      "titleKk": "«Сваровски» банты",
+      "price": 1590,
+      "oldPrice": 2590,
+      "image": "assets/img/item-bant-swarovski.webp",
+      "visible": true,
+      "includes": [],
+      "includesKk": [],
+      "gifts": [],
+      "giftsKk": [],
+      "note": "",
+      "noteKk": ""
+    }
+  ],
+  "promos": [
+    {
+      "id": "home-1",
+      "placement": "home",
+      "title": "Скидки до 51%",
+      "titleKk": "51%-ға дейін жеңілдік",
+      "subtitle": "На комбо для выпускников 9–11 классов",
+      "subtitleKk": "9–11 сынып түлектеріне арналған жиынтықтарға",
+      "badge": "-51%",
+      "badgeKk": "-51%",
+      "image": "assets/img/hero-golenta-2.webp",
+      "visible": true
+    },
+    {
+      "id": "home-2",
+      "placement": "home",
+      "title": "Бесплатный макет",
+      "titleKk": "Тегін макет",
+      "subtitle": "Посмотрите дизайн до заказа",
+      "subtitleKk": "Тапсырыс бермес бұрын дизайнды көріңіз",
+      "badge": "0 ₸",
+      "badgeKk": "0 ₸",
+      "image": "assets/img/hero-golenta.webp",
+      "visible": true
+    },
+    {
+      "id": "home-3",
+      "placement": "home",
+      "title": "Доставка по Казахстану",
+      "titleKk": "Қазақстан бойынша жеткізу",
+      "subtitle": "Бесплатно к каждому заказу",
+      "subtitleKk": "Әр тапсырысқа тегін",
+      "badge": "KZ",
+      "badgeKk": "KZ",
+      "image": "",
+      "visible": true
+    },
+    {
+      "id": "home-4",
+      "placement": "home",
+      "title": "Шарф-ленты",
+      "titleKk": "Шарф-ленталар",
+      "subtitle": "Сатиновые и тканевые — на выбор",
+      "subtitleKk": "Сәтен мен матадан таңдаңыз",
+      "badge": "Новинка",
+      "badgeKk": "Жаңа",
+      "image": "assets/img/hero-golenta-3.webp",
+      "visible": true
+    },
+    {
+      "id": "promo-1",
+      "placement": "promo",
+      "title": "Подарки за объём",
+      "titleKk": "Көп алсаңыз, сыйлық бар",
+      "subtitle": "От 15 штук — лента учителю",
+      "subtitleKk": "15 данадан бастап мұғалімге лента сыйлаймыз",
+      "badge": "Подарок",
+      "badgeKk": "Сыйлық",
+      "image": "",
+      "visible": true
+    },
+    {
+      "id": "promo-2",
+      "placement": "promo",
+      "title": "Стразы в подарок",
+      "titleKk": "Жылтыр тастар сыйлыққа",
+      "subtitle": "На всю надпись в PREMIUM",
+      "subtitleKk": "PREMIUM жиынтығындағы жазуды толық безендіреміз",
+      "badge": "PREMIUM",
+      "badgeKk": "PREMIUM",
+      "image": "",
+      "visible": true
+    },
+    {
+      "id": "promo-3",
+      "placement": "promo",
+      "title": "Бесплатная доставка",
+      "titleKk": "Тегін жеткізу",
+      "subtitle": "По всему Казахстану",
+      "subtitleKk": "Қазақстанның барлық өңіріне",
+      "badge": "KZ",
+      "badgeKk": "KZ",
+      "image": "",
+      "visible": true
+    }
+  ],
+  "settings": {
+    "whatsapp": "77020041465",
+    "address": "г. Астана, Алматинский район, ул. Шу, 52",
+    "addressKk": "Астана қаласы, Алматы ауданы, Шу көшесі, 52",
+    "hours": "Ежедневно 9:00–21:00",
+    "hoursKk": "Күн сайын 9:00–21:00",
+    "flatPrice": 990,
+    "scarfPrice": 990
+  }
+}

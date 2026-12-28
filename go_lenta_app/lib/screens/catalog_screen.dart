@@ -1,305 +1,506 @@
 import 'package:flutter/material.dart';
-
+import '../app_state.dart';
 import '../data/catalog.dart';
-import '../data/promos.dart';
 import '../l10n.dart';
-import '../theme.dart';
+import '../services/mobile_sync.dart';
 import '../widgets/company_info.dart';
 import '../widgets/product_card.dart';
+import '../widgets/panel.dart';
 import '../widgets/promo_carousel.dart';
 import '../widgets/theme_lang_buttons.dart';
 import 'product_screen.dart';
 
-class CatalogScreen extends StatelessWidget {
+class CatalogScreen extends StatefulWidget {
   const CatalogScreen({super.key, required this.onOpenDesigner});
-
   final VoidCallback onOpenDesigner;
-
   @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: categories.length,
-      child: Scaffold(
-        body: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            const SliverToBoxAdapter(child: _HeroHeader()),
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: PromoCarousel(promos: homePromos, height: 136),
+  State<CatalogScreen> createState() => _CatalogScreenState();
+}
+
+enum _Sort { featured, low, high, discount }
+
+class _CatalogScreenState extends State<CatalogScreen> {
+  final _pages = PageController();
+  int _category = 0;
+  _Sort _sort = _Sort.featured;
+  static const _sortNames = [
+    'По умолчанию',
+    'Сначала дешевле',
+    'Сначала дороже',
+    'Сначала со скидкой',
+  ];
+  Future<void> _chooseSort() async {
+    final choice = await showModalBottomSheet<_Sort>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 20),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Text(
+                L10n.t(context, 'Сортировка'),
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
             ),
-            const SliverToBoxAdapter(child: _StatsRow()),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _PinnedTabBar(
-                tabBar: TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  labelColor: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.goldLight
-                      : AppColors.navy,
-                  unselectedLabelColor: AppColors.muted,
-                  indicatorColor: AppColors.gold,
-                  indicatorWeight: 3,
-                  labelStyle: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  tabs: [
-                    for (final category in categories)
-                      Tab(text: L10n.t(context, category)),
-                  ],
-                ),
-                color: Theme.of(context).scaffoldBackgroundColor,
+            for (final sort in _Sort.values)
+              ListTile(
+                title: Text(L10n.t(context, _sortNames[sort.index])),
+                selected: _sort == sort,
+                trailing: _sort == sort
+                    ? const Icon(Icons.check_rounded)
+                    : null,
+                onTap: () => Navigator.pop(context, sort),
               ),
-            ),
           ],
-          body: TabBarView(
-            children: [
-              for (final category in categories)
-                _CategoryTab(
-                  key: PageStorageKey(category),
-                  category: category,
-                  onOpenDesigner: onOpenDesigner,
-                ),
-            ],
-          ),
         ),
       ),
     );
-  }
-}
-
-/// Прилипающая строка категорий: остаётся наверху, когда шапка уезжает вверх.
-class _PinnedTabBar extends SliverPersistentHeaderDelegate {
-  const _PinnedTabBar({required this.tabBar, required this.color});
-
-  final TabBar tabBar;
-  final Color color;
-
-  @override
-  double get minExtent => 48;
-
-  @override
-  double get maxExtent => 48;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Material(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: tabBar,
-      ),
-    );
+    if (mounted && choice != null) setState(() => _sort = choice);
   }
 
   @override
-  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) =>
-      oldDelegate.tabBar != tabBar || oldDelegate.color != color;
-}
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
 
-/// Шапка: логотип, слоган и быстрые переключатели.
-class _HeroHeader extends StatelessWidget {
-  const _HeroHeader();
+  void _selectCategory(int index) {
+    if (_category == index) return;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (index - _category).abs() > 1) {
+      _pages.jumpToPage(index);
+    } else {
+      _pages.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  List<Product> _productsFor(String category) {
+    final items = AppState.of(
+      context,
+    ).store.products.where((p) => p.category == category).toList();
+    switch (_sort) {
+      case _Sort.featured:
+        break;
+      case _Sort.low:
+        items.sort((a, b) => a.price.compareTo(b.price));
+      case _Sort.high:
+        items.sort((a, b) => b.price.compareTo(a.price));
+      case _Sort.discount:
+        items.sort((a, b) => b.discount.compareTo(a.discount));
+    }
+    return items;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.navyDeep, AppColors.navy],
+    final theme = Theme.of(context);
+    final store = AppState.of(context).store;
+    final shortScreen = MediaQuery.sizeOf(context).height < 510;
+    final labels = L10n.isKk(context)
+        ? const ['9–11 сынып', '4 сынып', 'Сәтен', 'Мата']
+        : const ['9–11 класс', '4 класс', 'Сатин', 'Ткань'];
+    return Scaffold(
+      appBar: AppBar(
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.school_rounded,
+                size: 27,
+                color: theme.colorScheme.onSurface,
+              ),
+              const SizedBox(width: 9),
+              Text(
+                'GO LENTA',
+                style: theme.textTheme.titleMedium!.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 20,
+                  letterSpacing: .45,
+                ),
+              ),
+            ],
+          ),
         ),
+        actions: const [ThemeLangButtons()],
       ),
-      child: SafeArea(
+      body: SafeArea(
+        top: false,
         bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Image.asset(
-                    'assets/img/logo-white.png',
-                    height: 26,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Text(
-                      'GO LENTA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 2,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: NestedScrollView(
+              key: const PageStorageKey('catalog'),
+              headerSliverBuilder: (context, _) => [
+                if (!shortScreen)
+                  SliverLayoutBuilder(
+                    builder: (context, constraints) => SliverToBoxAdapter(
+                      child: PromoCarousel(
+                        key: ValueKey(store.revision),
+                        promos: store.home,
+                        firstSlide: _Cover(onDesign: widget.onOpenDesigner),
+                        height:
+                            ((constraints.crossAxisExtent - 32) * .61).clamp(
+                              224.0,
+                              320.0,
+                            ) +
+                            12,
                       ),
                     ),
                   ),
-                  const Spacer(),
-                  const ThemeLangButtons(color: Colors.white),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.auto_awesome_rounded,
-                    size: 16,
-                    color: AppColors.goldLight,
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      shortScreen ? 0 : 6,
+                      10,
+                      0,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            L10n.t(context, 'Каталог'),
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                        ),
+                        if (shortScreen)
+                          TextButton.icon(
+                            key: const ValueKey('create'),
+                            onPressed: widget.onOpenDesigner,
+                            icon: const Icon(Icons.draw_outlined, size: 19),
+                            label: Text(L10n.t(context, 'Свой дизайн')),
+                          ),
+                        IconButton(
+                          tooltip: L10n.t(context, 'Сортировка'),
+                          onPressed: _chooseSort,
+                          color: _sort == _Sort.featured
+                              ? theme.colorScheme.onSurface
+                              : theme.colorScheme.primary,
+                          icon: const Icon(Icons.tune_rounded, size: 23),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 6),
+                ),
+              ],
+              body: Column(
+                children: [
+                  CategoryStrip(
+                    items: labels,
+                    selected: _category,
+                    onChange: _selectCategory,
+                  ),
                   Expanded(
-                    child: Text(
-                      L10n.t(context, 'Яркий финал школьных лет!'),
-                      style: const TextStyle(
-                        color: AppColors.goldLight,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                      ),
+                    child: PageView.builder(
+                      controller: _pages,
+                      itemCount: categories.length,
+                      onPageChanged: (index) =>
+                          setState(() => _category = index),
+                      itemBuilder: (context, index) =>
+                          _categoryPage(context, categories[index]),
                     ),
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
-}
 
-class _StatsRow extends StatelessWidget {
-  const _StatsRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: Row(
-        children: stats.entries
-            .map(
-              (entry) => Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      L10n.t(context, entry.key),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: Theme.of(context).brightness == Brightness.dark
-                            ? AppColors.goldLight
-                            : AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      L10n.t(context, entry.value),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            )
-            .toList(),
-      ),
-    );
-  }
-}
-
-class _CategoryTab extends StatelessWidget {
-  const _CategoryTab({
-    super.key,
-    required this.category,
-    required this.onOpenDesigner,
-  });
-
-  final String category;
-  final VoidCallback onOpenDesigner;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = productsOf(category);
+  Widget _categoryPage(BuildContext context, String category) {
+    final theme = Theme.of(context);
+    final store = AppState.of(context).store;
+    final items = _productsFor(category);
     return CustomScrollView(
+      key: PageStorageKey(category),
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
             child: Text(
-              L10n.t(context, categoryHints[category] ?? ''),
-              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              L10n.t(context, categoryHints[category]!),
+              style: theme.textTheme.bodySmall,
             ),
           ),
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          sliver: SliverGrid(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.62,
+        if (items.isEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text(
+                L10n.t(context, 'В этой категории пока нет товаров'),
+                textAlign: TextAlign.center,
+              ),
             ),
-            delegate: SliverChildBuilderDelegate((context, index) {
-              final product = items[index];
-              return ProductCard(
-                product: product,
-                onTap: () => Navigator.of(context).push(
+          ),
+        ProductGrid(
+          count: items.length,
+          builder: (context, i) {
+            final product = items[i];
+            return ProductCard(
+              title: L10n.t(context, product.title),
+              price: product.price,
+              oldPrice: product.oldPrice,
+              image: product.image,
+              onTap: () {
+                MobileSync.instance.track(AppEvent.view, itemId: product.id);
+                Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => ProductScreen(product: product),
                   ),
+                );
+              },
+            );
+          },
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (store.banners.isNotEmpty) ...[
+                  Text(
+                    L10n.t(context, 'Акции'),
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 12),
+                  PromoCarousel(
+                    key: ValueKey(store.revision),
+                    promos: store.banners,
+                    height: 148,
+                  ),
+                  const SizedBox(height: 24),
+                ],
+                const CompanyInfo(),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: widget.onOpenDesigner,
+                  icon: const Icon(Icons.draw_outlined, size: 19),
+                  label: Text(L10n.t(context, 'Создать свой дизайн')),
                 ),
-              );
-            }, childCount: items.length),
-          ),
-        ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Text(
-              L10n.t(context, 'Акции'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-            child: PromoCarousel(
-              promos: promoBanners,
-              height: 128,
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(child: CompanyInfo()),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            child: FilledButton.icon(
-              onPressed: onOpenDesigner,
-              icon: const Icon(Icons.brush_outlined, size: 18),
-              label: Text(L10n.t(context, 'Создать свой дизайн')),
+              ],
             ),
           ),
         ),
       ],
     );
   }
+}
+
+class _Cover extends StatelessWidget {
+  const _Cover({required this.onDesign});
+  final VoidCallback onDesign;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final kk = L10n.isKk(context);
+    final prices = AppState.of(context).store.products.map((p) => p.price);
+    final minimum = prices.isEmpty
+        ? null
+        : tenge(prices.reduce((a, b) => a < b ? a : b));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      child: AppPanel(
+        radius: 24,
+        padding: EdgeInsets.zero,
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final width = c.maxWidth;
+            final photoWidth = (width * .54).clamp(130.0, 290.0);
+            final size = (width * .081).clamp(22.0, 38.0);
+            return Stack(
+              children: [
+                const Positioned.fill(
+                  child: ColoredBox(color: Color(0xFF0D1018)),
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: photoWidth,
+                  child: Image.asset(
+                    'assets/img/hero-golenta-3.webp',
+                    fit: BoxFit.cover,
+                    alignment: const Alignment(0, -.28),
+                    cacheWidth: 800,
+                    semanticLabel: kk
+                        ? 'Түлек ленталары'
+                        : 'Выпускники в лентах',
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Color(0xFF0D1018),
+                          Color(0xFF0D1018),
+                          Color(0xFA0D1018),
+                          Color(0x900D1018),
+                          Color(0x000D1018),
+                        ],
+                        stops: [0, .37, .462, .53, .67],
+                      ),
+                    ),
+                  ),
+                ),
+                const Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(
+                        center: Alignment(-.94, 1.5),
+                        radius: 1.1,
+                        colors: [Color(0xB01854DF), Color(0x00123B99)],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned.fill(
+                  child: IgnorePointer(child: CustomPaint(painter: _Rings())),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (width * .61).clamp(202.0, 320.0),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      width < 330 ? 16 : 20,
+                      14,
+                      0,
+                      14,
+                    ),
+                    child: SizedBox(
+                      width: width * .51,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.circle,
+                                size: 7,
+                                color: Color(0xFF5089FF),
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                '2027',
+                                style: TextStyle(
+                                  fontFamily: 'Manrope',
+                                  color: Color(0xFFD2DDFF),
+                                  fontSize: 12,
+                                  letterSpacing: 1.6,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              kk ? 'Түлек\nленталары' : 'Выпускные\nленты',
+                              style: theme.textTheme.displaySmall!.copyWith(
+                                color: Colors.white,
+                                fontSize: size,
+                                height: 1.12,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -1.1,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          if (minimum != null)
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                kk ? '$minimum бастап' : 'от $minimum',
+                                style: theme.textTheme.bodyMedium!.copyWith(
+                                  color: const Color(0xFFD1D6E4),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 18),
+                          FilledButton(
+                            key: const ValueKey('create'),
+                            onPressed: onDesign,
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    kk ? 'Өз дизайным' : 'Свой дизайн',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                const Icon(Icons.north_east_rounded, size: 17),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Rings extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0x1D799AFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8;
+    final origin = Offset(size.width * .18, size.height * 1.25);
+    for (final r in [.48, .62, .76]) {
+      canvas.drawArc(
+        Rect.fromCircle(center: origin, radius: r * size.height),
+        -3.14,
+        2.95,
+        false,
+        p,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Rings oldDelegate) => false;
 }

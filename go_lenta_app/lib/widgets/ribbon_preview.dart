@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../data/designer.dart';
+import '../data/scarf.dart';
+import 'scarf_fabric.dart';
 
 enum RibbonKind {
   flat('Плоская лента'),
@@ -13,7 +15,7 @@ enum RibbonKind {
   final String label;
 }
 
-/// Что нарисовано на ленте. Размеры в миллиметрах, как на сайте: 900 × 100.
+/// Artwork dimensions are expressed in millimetres for display and PDF.
 class RibbonDesign {
   const RibbonDesign({
     this.kind = RibbonKind.flat,
@@ -44,6 +46,11 @@ class RibbonDesign {
   final String ornRight;
   final String flourish;
   final String border;
+
+  Size get previewSize => switch (kind) {
+    RibbonKind.flat => const Size(900, 100),
+    RibbonKind.scarf => const Size(scarfLengthMm, scarfWidthMm),
+  };
 
   RibbonColor get fill => ribbonColors[fillIndex];
   RibbonFont get font => ribbonFonts[fontIndex];
@@ -81,235 +88,85 @@ class RibbonDesign {
     );
   }
 
-  /// Полное описание дизайна для заявки в WhatsApp.
-  String get summary {
-    final flourishLabel = flourish.isEmpty
-        ? 'без узора'
-        : flourishes.firstWhere((f) => f.key == flourish).label;
-    final borderLabel =
-        borderStyles.firstWhere((b) => b.key == border).label;
+  /// Keep edits in the editor, but never print or send an inactive slot.
+  RibbonDesign get visible {
+    final ornament = ornamentByKey(ornLeft);
+    return copyWith(
+      klass: ornament.slots.any((slot) => !slot.names) ? klass : '',
+      klass2: ornament.hasNameSlot ? klass2 : '',
+    );
+  }
+
+  bool get usesFontFallback => switch (font.family) {
+    'Parisienne' ||
+    'Sacramento' ||
+    'AlexBrush' => RegExp(r'[\u0400-\u04FF]').hasMatch(mainText),
+    'MarckScript' ||
+    'GreatVibes' => RegExp('[ӘәҒғҚқҢңӨөҰұҮүҺһ]').hasMatch(mainText),
+    _ => false,
+  };
+
+  TextStyle get lettering => TextStyle(
+    fontFamily: font.family,
+    fontFamilyFallback: const ['BadScript', 'PdfSans'],
+    height: 1.0,
+  );
+
+  String get summary => summaryFor((s) => s);
+
+  String summaryFor(String Function(String) t) =>
+      detailsFor(t).map((row) => '${row.$1}: ${row.$2}').join('\n');
+
+  List<(String, String)> detailsFor(String Function(String) t) {
+    final rendered = visible;
+    final flourishLabel = flourishes.firstWhere((f) => f.key == flourish).label;
+    final borderLabel = borderStyles.firstWhere((b) => b.key == border).label;
     return [
-      'Тип ленты: ${kind.label}',
-      'Цвет ленты: ${fill.label}',
-      'Шрифт: ${font.name}',
-      'Цвет надписи: ${ink.name}',
-      'Узор слева: ${ornamentByKey(ornLeft).label}',
-      'Узор справа: ${ornamentByKey(ornRight).label}',
-      'Внешний узор: $flourishLabel',
-      'Кайма: $borderLabel',
-      'Главная надпись: «$mainText»',
-      if (name.trim().isNotEmpty) 'Имя на ленте: «$name»',
-      if (school.trim().isNotEmpty) 'Школа на ленте: «$school»',
-      if (klass.trim().isNotEmpty) 'Класс в узоре: $klass',
-      if (klass2.trim().isNotEmpty) 'Надпись на ленточке: $klass2',
-    ].join('\n');
+      (t('Тип ленты'), t(kind.label)),
+      if (kind == RibbonKind.scarf) ...[
+        (t('Размер шарфа'), scarfSize),
+        (t('Область печати'), t(scarfPrint)),
+      ],
+      (t('Цвет ленты'), '№${fill.number} ${t(fill.name)}'),
+      (t('Шрифт'), font.name),
+      (t('Цвет надписи'), t(ink.name)),
+      (t('Узор слева'), t(ornamentByKey(ornLeft).label)),
+      (t('Узор справа'), t(ornamentByKey(ornRight).label)),
+      (t('Внешний узор'), t(flourishLabel)),
+      (t('Кайма'), t(borderLabel)),
+      if (mainText.trim().isNotEmpty)
+        (
+          t(kind == RibbonKind.scarf ? 'Надпись слева' : 'Главная надпись'),
+          mainText,
+        ),
+      if (name.trim().isNotEmpty)
+        (t(kind == RibbonKind.scarf ? 'Имя справа' : 'Имя на ленте'), name),
+      if (school.trim().isNotEmpty)
+        (
+          t(kind == RibbonKind.scarf ? 'Школа справа' : 'Школа на ленте'),
+          school,
+        ),
+      if (rendered.klass.trim().isNotEmpty) (t('Класс в узоре'), klass),
+      if (rendered.klass2.trim().isNotEmpty) (t('Надпись на ленточке'), klass2),
+    ];
   }
 
   /// Значения для полей формы на сайте go-lenta.kz.
   Map<String, String> get fields => {
-        'd_preset': '',
-        'd_fill': fill.color.toARGB32().toRadixString(16).padLeft(8, '0'),
-        'd_tcolor': ink.key,
-        'd_font': 'f${fontIndex + 1}',
-        'd_orn_l': ornLeft,
-        'd_orn_r': ornRight,
-        'd_flourish': flourish,
-        'd_border': border,
-        'd_text': mainText,
-        'd_name': name,
-        'd_bottom': school,
-        'd_klass': klass,
-        'd_klass2': klass2,
-      };
-}
-
-/// Мягкая волна по нижнему краю — шарф струится, а не лежит ровно.
-class _ScarfClipper extends CustomClipper<Path> {
-  const _ScarfClipper();
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    // Мягкая волна: лента провисает по центру, края чуть подняты.
-    return Path()
-      ..moveTo(0, h * 0.02)
-      ..quadraticBezierTo(w * 0.25, 0, w * 0.5, h * 0.01)
-      ..quadraticBezierTo(w * 0.75, h * 0.025, w, 0)
-      ..lineTo(w, h * 0.92)
-      ..quadraticBezierTo(w * 0.75, h * 0.98, w * 0.5, h)
-      ..quadraticBezierTo(w * 0.25, h * 1.02, 0, h * 0.92)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-/// Шарф-лента как настоящий товар: ткань мягко провисает по нижнему краю,
-/// а на обоих коротких краях висит длинная шелковая бахрома.
-/// Координаты в миллиметрах, как у всей ленты: 900 × 100 мм.
-class _ScarfFringePainter extends CustomPainter {
-  const _ScarfFringePainter(this.fill, this.ink, this.scale);
-
-  final Color fill;
-  final Color ink;
-  final double scale;
-
-  /// Сколько миллиметров с каждой стороны занимает бахрома.
-  static const edge = 62.0;
-
-  /// Ширина полосы вместе с бахромой, в миллиметрах.
-  static const totalWidth = 900 + edge * 2;
-
-  /// Высота превью с учётом провиса нитей, в миллиметрах.
-  static const totalHeight = 118.0;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = scale;
-    // Мягкая тень под тканью — лента «лежит» на поверхности.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          edge * s,
-          14 * s,
-          900 * s,
-          88 * s,
-        ),
-        Radius.circular(3 * s),
-      ).shift(Offset(0, 6 * s)),
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.42)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 10 * s),
-    );
-    _side(canvas, s, left: true);
-    _side(canvas, s, left: false);
-  }
-
-  void _side(Canvas canvas, double s, {required bool left}) {
-    final dir = left ? -1.0 : 1.0;
-    final xEdge = (left ? edge : edge + 900) * s;
-    // Сложенная кромка ткани — небольшой отворот.
-    final foldRect = Rect.fromLTWH(
-      left ? xEdge - 4 * s : xEdge - 10 * s,
-      -4 * s,
-      14 * s,
-      108 * s,
-    );
-    canvas.save();
-    canvas.clipRect(
-      Rect.fromLTWH(
-        left ? xEdge - 4 * s : xEdge - 10 * s,
-        0,
-        14 * s,
-        100 * s,
-      ),
-    );
-    canvas.drawRect(
-      foldRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: left ? Alignment.centerLeft : Alignment.centerRight,
-          end: left ? Alignment.centerRight : Alignment.centerLeft,
-          colors: [
-            Colors.black.withValues(alpha: 0.28),
-            Colors.white.withValues(alpha: 0.26),
-            Colors.white.withValues(alpha: 0.05),
-            Colors.black.withValues(alpha: 0.18),
-          ],
-          stops: const [0, 0.22, 0.6, 1],
-        ).createShader(foldRect),
-    );
-    canvas.restore();
-
-    // Шелковая бахрома: густые нити разной длины, провисают и слегка волнятся.
-    final thread = Color.lerp(fill, Colors.white, 0.86)!;
-    const count = 96;
-    for (var i = 0; i < count; i++) {
-      final t = (i + 0.5) / count;
-      final y = (2 + 96 * t) * s;
-      final jitter = (math.sin(i * 12.9898) * 0.5 + 0.5);
-      final wave = math.sin(t * math.pi * 2.3 + i * 0.7) * 0.5 + 0.5;
-      final len = (40 + jitter * 22 + wave * 12) * s;
-      final droop = (5 + jitter * 9 + wave * 5) * s;
-      final sway = math.sin(t * math.pi) * 2 * s * (left ? 1 : -1);
-      final start = Offset(xEdge - dir * 2 * s, y);
-      final end = Offset(xEdge + dir * len, y + droop + sway);
-      final path = Path()
-        ..moveTo(start.dx, start.dy)
-        ..quadraticBezierTo(
-          start.dx + dir * len * 0.5,
-          y + droop * 0.35,
-          end.dx,
-          end.dy,
-        );
-      final alpha = 0.72 + jitter * 0.2;
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = i.isEven
-              ? thread.withValues(alpha: alpha)
-              : Color.lerp(thread, ink, 0.22)!.withValues(alpha: alpha - 0.08)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = (2.2 + jitter * 1.6) * s
-          ..strokeCap = StrokeCap.round,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScarfFringePainter oldDelegate) =>
-      oldDelegate.fill != fill ||
-      oldDelegate.ink != ink ||
-      oldDelegate.scale != scale;
-}
-
-/// Мягкие складки по ткани — лента не выглядит плоской полосой.
-class _ScarfFoldPainter extends CustomPainter {
-  const _ScarfFoldPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Несколько мягких складок и бликов — ткань выглядит объёмной.
-    for (final f in const [0.16, 0.38, 0.62, 0.84]) {
-      final x = size.width * f;
-      final w = size.width * 0.09;
-      final rect = Rect.fromLTWH(x - w / 2, 0, w, size.height);
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.0),
-              Colors.white.withValues(alpha: 0.16),
-              Colors.black.withValues(alpha: 0.12),
-              Colors.white.withValues(alpha: 0.0),
-            ],
-            stops: const [0, 0.38, 0.62, 1],
-          ).createShader(rect),
-      );
-    }
-    // Верхний блик по всей длине — шёлковый отлив.
-    final topRect = Rect.fromLTWH(0, 0, size.width, size.height * 0.35);
-    canvas.drawRect(
-      topRect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.18),
-            Colors.white.withValues(alpha: 0.0),
-          ],
-        ).createShader(topRect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScarfFoldPainter oldDelegate) => false;
+    'd_preset': '',
+    'd_fill': fill.color.toARGB32().toRadixString(16).padLeft(8, '0'),
+    'd_tcolor': ink.key,
+    'd_font': 'f${fontIndex + 1}',
+    'd_orn_l': ornLeft,
+    'd_orn_r': ornRight,
+    'd_flourish': flourish,
+    'd_border': border,
+    'd_text': mainText,
+    'd_name': name,
+    'd_bottom': school,
+    'd_klass': visible.klass,
+    'd_klass2': visible.klass2,
+  };
 }
 
 class _Layout {
@@ -324,9 +181,15 @@ const _lineLayout = _Layout(10.5, 89.5, 20, 86.5);
 const _ornLayout = _Layout(19, 81, 19, 91);
 const _freeLayout = _Layout(5, 95, 19, 92);
 
-/// Лента 900 × 100 мм, нарисованная как в конструкторе на сайте.
+/// Both previews share the editor's typography, palette and ornaments.
 class RibbonPreview extends StatelessWidget {
-  const RibbonPreview({super.key, required this.design, this.width});
+  const RibbonPreview({
+    super.key,
+    required this.design,
+    this.width,
+    this.miniature = false,
+  });
+  final bool miniature;
 
   final RibbonDesign design;
   final double? width;
@@ -339,21 +202,18 @@ class RibbonPreview extends StatelessWidget {
   static const _textMax = 380.0;
 
   _Layout get _layout => switch (design.border) {
-        'lines' => _lineLayout,
-        'orn' => _ornLayout,
-        _ => _freeLayout,
-      };
+    'lines' => _lineLayout,
+    'orn' => _ornLayout,
+    _ => _freeLayout,
+  };
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = width ?? constraints.maxWidth;
-        final isScarf = design.kind == RibbonKind.scarf;
-        // У шарфа по бокам ещé бахрома, поэтому сама лента чуть уже.
-        final s = isScarf
-            ? w / _ScarfFringePainter.totalWidth
-            : w / 900;
+        if (design.kind == RibbonKind.scarf) return _scarf(w);
+        final s = w / design.previewSize.width;
         final bandWidth = 900 * s;
         final layout = _layout;
         final fill = design.fill.color;
@@ -394,78 +254,239 @@ class RibbonPreview extends StatelessWidget {
           ),
         ];
 
-        if (isScarf) {
-          children.add(
-            const Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _ScarfFoldPainter()),
-              ),
-            ),
-          );
-        }
-
         children.addAll(_border(ink, s));
-        children.addAll(_ornament(
-          key: design.ornLeft,
-          center: _leftCenter,
-          maxWidth: _leftMax,
-          layout: layout,
-          ink: ink,
-          fill: fill,
-          s: s,
-          klass: design.klass,
-          klass2: design.klass2,
-        ));
-        children.addAll(_ornament(
-          key: design.ornRight,
-          center: _rightCenter,
-          maxWidth: _rightMax,
-          layout: layout,
-          ink: ink,
-          fill: fill,
-          s: s,
-          klass: '',
-          klass2: '',
-        ));
+        children.addAll(
+          _ornament(
+            key: design.ornLeft,
+            center: _leftCenter,
+            maxWidth: _leftMax,
+            layout: layout,
+            ink: ink,
+            s: s,
+            klass: design.klass,
+            klass2: design.klass2,
+          ),
+        );
+        children.addAll(
+          _ornament(
+            key: design.ornRight,
+            center: _rightCenter,
+            maxWidth: _rightMax,
+            layout: layout,
+            ink: ink,
+            s: s,
+            klass: '',
+            klass2: '',
+          ),
+        );
         children.addAll(_flourish(ink, layout, s));
         children.addAll(_texts(layout, ink, s));
 
         final content = Stack(clipBehavior: Clip.hardEdge, children: children);
-        final main = SizedBox(
+        return SizedBox(
           width: bandWidth,
           height: 100 * s,
-          child: design.kind == RibbonKind.scarf
-              ? ClipPath(clipper: const _ScarfClipper(), child: content)
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(2 * s.clamp(0.4, 2)),
-                  child: content,
-                ),
-        );
-        if (design.kind == RibbonKind.flat) return main;
-
-        return SizedBox(
-          width: w,
-          height: _ScarfFringePainter.totalHeight * s,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _ScarfFringePainter(fill, ink, s),
-                ),
-              ),
-              Positioned(
-                left: _ScarfFringePainter.edge * s,
-                top: 0,
-                width: bandWidth,
-                height: 100 * s,
-                child: main,
-              ),
-            ],
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(2 * s.clamp(0.4, 2)),
+            child: content,
           ),
         );
       },
     );
+  }
+
+  Widget _scarf(double width) {
+    final ink = design.ink.color;
+    const endCenter = scarfTasselMm + scarfPointMm + 40;
+    const leftEdge = scarfPrintInsetMm;
+    const rightEdge = scarfLengthMm - scarfPrintInsetMm - scarfPrintLengthMm;
+    final right = design.name.trim().isEmpty ? design.school : design.name;
+    final second = design.name.trim().isEmpty ? '' : design.school;
+    final layout = _layout;
+    return SizedBox(
+      width: width,
+      height: width / design.previewSize.aspectRatio,
+      child: FittedBox(
+        child: SizedBox(
+          width: scarfLengthMm,
+          height: scarfWidthMm,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: ScarfFabric(
+                      design.fill.color,
+                      miniature: miniature,
+                    ),
+                  ),
+                ),
+              ),
+              ..._scarfTrim(ink),
+              ..._ornament(
+                key: design.ornLeft,
+                center: endCenter,
+                maxWidth: 70,
+                layout: layout,
+                ink: ink,
+                s: 1,
+                klass: design.klass,
+                klass2: design.klass2,
+              ),
+              ..._ornament(
+                key: design.ornRight,
+                center: scarfLengthMm - endCenter,
+                maxWidth: 70,
+                layout: layout,
+                ink: ink,
+                s: 1,
+                klass: '',
+                klass2: '',
+              ),
+              _scarfPrint(
+                'scarf-left-print',
+                leftEdge,
+                layout,
+                design.mainText,
+              ),
+              _scarfPrint(
+                'scarf-right-print',
+                rightEdge,
+                layout,
+                right,
+                second,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Both text boxes are measured on the actual scarf, independently of screen
+  // scale. Long names shrink inside the print area and cannot cross the centre.
+  Widget _scarfPrint(
+    String id,
+    double start,
+    _Layout layout,
+    String title, [
+    String subtitle = '',
+  ]) {
+    final ink = design.ink.color;
+    Widget lettering(String value, TextStyle style, {bool secondary = false}) {
+      final text = value.trim();
+      if (text.isEmpty) return const SizedBox.shrink();
+      final font = style.copyWith(
+        inherit: false,
+        color: ink,
+        fontSize: 52,
+        height: 1.24,
+      );
+      final metrics = TextPainter(
+        text: TextSpan(text: text, style: font),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      final ratio = metrics.width / metrics.height;
+      metrics.dispose();
+      if (!ratio.isFinite || ratio <= 0) return const SizedBox.shrink();
+      // Leave 8 mm at each edge for the swashes of italic capitals.
+      // Limit optical expansion for initials and short words.
+      return LayoutBuilder(
+        builder: (context, box) {
+          final maxWidth = box.maxWidth - 16;
+          final width = math.min(
+            maxWidth,
+            box.maxHeight * ratio * (secondary ? 1 : 1.45),
+          );
+          final height = math.min(box.maxHeight, width / ratio);
+          return Center(
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: FittedBox(
+                fit: BoxFit.fill,
+                child: _inkText(text, ink, font),
+              ),
+            ),
+          );
+        },
+      );
+    }
+
+    return Positioned(
+      left: start,
+      top: layout.top,
+      width: scarfPrintLengthMm,
+      height: layout.bottom - layout.top,
+      child: ClipRect(
+        key: ValueKey(id),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: lettering(title, design.lettering)),
+            if (subtitle.trim().isNotEmpty)
+              Expanded(
+                child: lettering(
+                  subtitle,
+                  const TextStyle(
+                    fontFamily: 'PdfSans',
+                    fontWeight: FontWeight.w700,
+                  ),
+                  secondary: true,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _scarfTrim(Color ink) {
+    final flourish = flourishes.firstWhere((f) => f.key == design.flourish);
+    const start = scarfTasselMm + scarfPointMm + 8;
+    const extent = scarfPrintInsetMm + scarfPrintLengthMm - start;
+    final filter = ColorFilter.mode(ink, BlendMode.srcIn);
+    return [
+      // Keep the neck free of printing, even for the double-line border.
+      for (final left in [true, false]) ...[
+        if (design.border == 'lines')
+          for (final y in const [6.5, 9.0, 90.1, 92.6])
+            Positioned(
+              left: left ? start : scarfLengthMm - start - extent,
+              top: y,
+              width: extent,
+              height: y == 6.5 || y == 92.6 ? 1.25 : .7,
+              child: ColoredBox(color: ink.withValues(alpha: .85)),
+            ),
+        if (design.border == 'orn')
+          for (final y in const [4.0, 81.0])
+            Positioned(
+              left: left ? start : scarfLengthMm - start - extent,
+              top: y,
+              width: extent,
+              height: 15,
+              child: SvgPicture.asset(
+                'assets/orn/orn-border_orn.svg',
+                colorFilter: filter,
+                fit: BoxFit.fill,
+              ),
+            ),
+        if (flourish.key.isNotEmpty)
+          Positioned(
+            left: left ? scarfPrintInsetMm + scarfPrintLengthMm + 12 : null,
+            right: left ? null : scarfPrintInsetMm + scarfPrintLengthMm + 12,
+            top: 30,
+            width: 70,
+            height: 40,
+            child: SvgPicture.asset(
+              'assets/orn/orn-fl_${flourish.key}_${left ? 'r' : 'l'}.svg',
+              colorFilter: filter,
+              fit: BoxFit.contain,
+            ),
+          ),
+      ],
+    ];
   }
 
   List<Widget> _border(Color ink, double s) {
@@ -516,7 +537,6 @@ class RibbonPreview extends StatelessWidget {
     required double maxWidth,
     required _Layout layout,
     required Color ink,
-    required Color fill,
     required double s,
     required String klass,
     required String klass2,
@@ -549,17 +569,22 @@ class RibbonPreview extends StatelessWidget {
       final text = slot.names ? klass2 : klass;
       if (text.trim().isEmpty) continue;
       var size = slot.size * scale;
-      final painter = _painter(
-        text,
-        size,
-        ink,
-        bold: slot.bold,
-        italic: true,
+      final style = TextStyle(
+        inherit: false,
+        color: ink,
+        fontSize: size,
+        fontFamily: design.kind == RibbonKind.scarf ? 'PdfSans' : 'serif',
+        fontWeight: slot.bold ? FontWeight.w700 : FontWeight.w600,
+        fontStyle: FontStyle.italic,
+        height: 1.1,
+      );
+      final textWidth = TextPainter.computeWidth(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
       );
       final maxW = slot.maxWidth * scale;
-      if (painter.width > maxW && painter.width > 0) {
-        size = size * maxW / painter.width;
-      }
+      if (textWidth > maxW) size *= maxW / textWidth;
       out.add(
         Positioned(
           left: (x0 + slot.x * scale) * s,
@@ -568,16 +593,7 @@ class RibbonPreview extends StatelessWidget {
             translation: const Offset(-0.5, -0.72),
             child: Transform.rotate(
               angle: slot.rotated ? -math.pi / 2 : 0,
-              child: _inkText(
-                text,
-                ink,
-                TextStyle(
-                  fontSize: size * s,
-                  fontFamily: 'serif',
-                  fontWeight: slot.bold ? FontWeight.w700 : FontWeight.w600,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
+              child: _inkText(text, ink, style.copyWith(fontSize: size * s)),
             ),
           ),
         ),
@@ -600,44 +616,36 @@ class RibbonPreview extends StatelessWidget {
         top: y,
         width: flW * s,
         height: h,
-        child: SvgPicture.asset('assets/orn/orn-fl_${f.key}_l.svg',
-            colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
-            fit: BoxFit.fill),
+        child: SvgPicture.asset(
+          'assets/orn/orn-fl_${f.key}_l.svg',
+          colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+          fit: BoxFit.fill,
+        ),
       ),
       Positioned(
         left: (900 - 11 - flW) * s,
         top: y,
         width: flW * s,
         height: h,
-        child: SvgPicture.asset('assets/orn/orn-fl_${f.key}_r.svg',
-            colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
-            fit: BoxFit.fill),
+        child: SvgPicture.asset(
+          'assets/orn/orn-fl_${f.key}_r.svg',
+          colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
+          fit: BoxFit.fill,
+        ),
       ),
     ];
   }
 
-  TextPainter _painter(String text, double size, Color ink,
-      {bool bold = false, bool italic = false, String? family}) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          fontSize: size,
-          color: ink,
-          fontFamily: family,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-          fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-          height: 1.1,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    return painter;
-  }
-
   Widget _inkText(String text, Color ink, TextStyle style) {
-    final child = Text(text, textAlign: TextAlign.center, style: style);
+    // The printed design has physical dimensions independent of UI settings.
+    final child = Text(
+      text,
+      textAlign: TextAlign.center,
+      textScaler: TextScaler.noScaling,
+      maxLines: 1,
+      softWrap: false,
+      style: style,
+    );
     if (design.inkIndex == 0) return child;
     return ShaderMask(
       blendMode: BlendMode.srcIn,
@@ -667,7 +675,7 @@ class RibbonPreview extends StatelessWidget {
     TextStyle style = const TextStyle(),
   }) {
     if (text.trim().isEmpty) return const SizedBox.shrink();
-    final base = style.copyWith(fontSize: size, color: ink);
+    final base = style.copyWith(inherit: false, fontSize: size, color: ink);
     var painter = TextPainter(
       text: TextSpan(text: text, style: base),
       textDirection: TextDirection.ltr,
@@ -676,13 +684,17 @@ class RibbonPreview extends StatelessWidget {
     var finalStyle = base;
     if (painter.width > maxWidth && painter.width > 0) {
       finalStyle = base.copyWith(fontSize: size * maxWidth / painter.width);
+      painter.dispose();
       painter = TextPainter(
         text: TextSpan(text: text, style: finalStyle),
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout();
     }
-    final ascent = painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final ascent = painter.computeDistanceToActualBaseline(
+      TextBaseline.alphabetic,
+    );
+    painter.dispose();
     final scaled = finalStyle.copyWith(fontSize: finalStyle.fontSize! * s);
     return Positioned(
       left: (center - maxWidth / 2) * s,
@@ -699,14 +711,15 @@ class RibbonPreview extends StatelessWidget {
     var size = len <= 12
         ? 44.0
         : len <= 16
-            ? 38.0
-            : len <= 20
-                ? 32.0
-                : len <= 26
-                    ? 26.0
-                    : 21.0;
+        ? 38.0
+        : len <= 20
+        ? 32.0
+        : len <= 26
+        ? 26.0
+        : 21.0;
     size = size.clamp(14.0, 44.0);
-    final yMain = 50 +
+    final yMain =
+        50 +
         size * 0.32 +
         (hasName && !hasSchool ? 6 : (!hasName && hasSchool ? -6 : 0));
 
@@ -719,7 +732,7 @@ class RibbonPreview extends StatelessWidget {
         maxWidth: _textMax,
         ink: ink,
         s: s,
-        style: TextStyle(fontFamily: design.font.family, height: 1.0),
+        style: design.lettering,
       ),
       _fit(
         text: design.name,

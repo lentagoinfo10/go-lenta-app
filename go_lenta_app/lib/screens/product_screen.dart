@@ -1,216 +1,231 @@
 import 'package:flutter/material.dart';
-
+import '../app_state.dart';
 import '../data/catalog.dart';
-import '../data/promos.dart';
+import '../data/scarf.dart';
 import '../l10n.dart';
-import '../theme.dart';
 import '../widgets/order_sheet.dart';
+import '../widgets/panel.dart';
 import '../widgets/promo_carousel.dart';
+import '../widgets/store_image.dart';
 import '../widgets/theme_lang_buttons.dart';
 
 class ProductScreen extends StatelessWidget {
   const ProductScreen({super.key, required this.product});
-
   final Product product;
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    String t(String key) => L10n.t(context, key);
+    final store = AppState.of(context).store;
+    final product = store.revision == 0
+        ? this.product
+        : store.products.where((p) => p.id == this.product.id).firstOrNull;
+    if (product == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(t('Каталог'))),
+        body: Center(child: Text(t('Товар больше не доступен'))),
+      );
+    }
+    final title = t(product.title);
+    final size = product.isScarf ? scarfSize : t(ribbonSize);
     return Scaffold(
       appBar: AppBar(
-        title: Text(product.title),
-        titleTextStyle: TextStyle(
-          color: Theme.of(context).colorScheme.onSurface,
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-        ),
+        title: Text(t('Каталог'), style: theme.textTheme.titleMedium),
         actions: const [ThemeLangButtons()],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: AspectRatio(
-              aspectRatio: 0.8,
-              child: Image.asset(
-                product.image,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => Container(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  alignment: Alignment.center,
-                  child: const Icon(
-                    Icons.image_not_supported_outlined,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text(
-            L10n.t(context, product.category),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.muted,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            product.title,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.3,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(
-                product.priceText,
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.goldLight
-                      : AppColors.navy,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                product.oldPriceText,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.muted,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                L10n.t(context, 'за выпускника'),
-                style: TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _Block(
-            title: L10n.t(context, 'Входит'),
-            items: product.includes.map((i) => L10n.t(context, i)).toList(),
-            icon: Icons.check_rounded,
-          ),
-          if (product.note != null) ...[
-            const SizedBox(height: 8),
-            Row(
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
               children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  size: 16,
-                  color: AppColors.muted,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    L10n.t(context, product.note!),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted,
+                Semantics(
+                  label: t('Увеличить фото'),
+                  button: true,
+                  child: GestureDetector(
+                    onTap: () => showDialog<void>(
+                      context: context,
+                      useSafeArea: false,
+                      builder: (context) => Dialog.fullscreen(
+                        backgroundColor: Colors.black,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            InteractiveViewer(
+                              minScale: 1,
+                              maxScale: 5,
+                              child: StoreImage(
+                                product.image,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const Positioned(
+                              right: 12,
+                              top: 8,
+                              child: SafeArea(
+                                child: CloseButton(color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: Stack(
+                        children: [
+                          ColoredBox(
+                            color: colors.surfaceContainerLow,
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: (MediaQuery.sizeOf(context).height * .43)
+                                  .clamp(280.0, 480.0),
+                              child: StoreImage(
+                                product.image,
+                                fit: BoxFit.contain,
+                                semanticLabel: title,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 12,
+                            right: 12,
+                            child: CircleAvatar(
+                              backgroundColor: colors.surface,
+                              foregroundColor: colors.onSurface,
+                              radius: 19,
+                              child: const Icon(
+                                Icons.zoom_in_rounded,
+                                size: 22,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          _Block(
-            title: L10n.t(context, 'В подарок'),
-            items: [
-              ...product.gifts.map((g) => L10n.t(context, g)),
-              L10n.t(context, 'По 2 булавки к каждой ленте'),
-              L10n.t(context, 'Доставка бесплатно'),
-            ],
-            icon: Icons.card_giftcard_rounded,
-          ),
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Theme.of(context).dividerColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  L10n.t(context, 'Как оформить'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
+                const SizedBox(height: 20),
+                Text(t(product.category), style: theme.textTheme.bodySmall),
+                const SizedBox(height: 6),
+                Text(title, style: theme.textTheme.headlineMedium),
                 const SizedBox(height: 8),
-                Text(
-                  '1. Нажмите «Заказать» и заполните форму.\n'
-                  '2. Менеджер согласует макет и имена.\n'
-                  '3. Предоплата 2 000 ₸ через Kaspi Pay.\n'
-                  '4. Фотоотчёт и бесплатная доставка.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: AppColors.muted.withValues(alpha: 0.95),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  children: [
+                    Text(
+                      product.priceText,
+                      style: theme.textTheme.titleMedium!.copyWith(
+                        fontSize: 21,
+                        color: colors.primary,
+                      ),
+                    ),
+                    if (product.oldPrice > product.price)
+                      Text(
+                        product.oldPriceText,
+                        style: TextStyle(
+                          decoration: TextDecoration.lineThrough,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    Text(t('за выпускника'), style: theme.textTheme.bodySmall),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                for (final block in [
+                  ('Входит', product.includes, Icons.done_rounded),
+                  (
+                    'В подарок',
+                    [...product.gifts, commonBonuses[0], commonBonuses[1]],
+                    Icons.card_giftcard_outlined,
                   ),
+                ]) ...[
+                  AppPanel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(t(block.$1), style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        for (final item in block.$2)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(block.$3, size: 19, color: colors.primary),
+                                const SizedBox(width: 12),
+                                Expanded(child: Text(t(item))),
+                              ],
+                            ),
+                          ),
+                        if (block.$1 == 'Входит' && product.note != null)
+                          Text(
+                            t(product.note!),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                const Divider(),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  title: Text(
+                    t('Как оформить'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  children: [
+                    for (final s in steps.values)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t(s), style: theme.textTheme.bodyMedium),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 10),
                 Text(
-                  '${L10n.t(context, 'Размер ленты:')} $ribbonSize',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted),
+                  '${t("Размер ленты:")} $size',
+                  style: theme.textTheme.bodySmall,
                 ),
+                if (product.isScarf)
+                  Text(
+                    '${t("Область печати")} · ${t(scarfPrint)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                if (store.banners.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(t('Акции'), style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: 12),
+                  PromoCarousel(
+                    key: ValueKey(store.revision),
+                    promos: store.banners,
+                    height: 148,
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 22),
-          Text(
-            L10n.t(context, 'Акции'),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          const PromoCarousel(promos: promoBanners, height: 128),
-        ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        child: Row(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  product.priceText,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? AppColors.goldLight
-                        : AppColors.navy,
-                  ),
-                ),
-                Text(
-                  L10n.t(context, 'за выпускника'),
-                  style: TextStyle(fontSize: 11, color: AppColors.muted),
-                ),
-              ],
-            ),
-            const SizedBox(width: 16),
-            Expanded(
+        minimum: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SizedBox(
+              width: double.infinity,
               child: FilledButton(
                 onPressed: () => showOrderSheet(
                   context,
+                  itemId: product.id,
                   orderTitle: product.title,
                   price: product.price,
                   oldPrice: product.oldPrice,
@@ -218,56 +233,15 @@ class ProductScreen extends StatelessWidget {
                   includes: product.includes,
                   productOrder: true,
                 ),
-                child: Text(L10n.t(context, 'Заказать')),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Block extends StatelessWidget {
-  const _Block({
-    required this.title,
-    required this.items,
-    required this.icon,
-  });
-
-  final String title;
-  final List<String> items;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        ...items.map(
-          (item) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, size: 18, color: AppColors.gold),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    item,
-                    style: TextStyle(fontSize: 14, height: 1.35),
-                  ),
+                child: Text(
+                  '${t("Заказать")}   ·   ${product.priceText}',
+                  textAlign: TextAlign.center,
                 ),
-              ],
+              ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

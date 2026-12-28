@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
-
 /// Заголовок секции с необязательной ссылкой справа.
 class SectionTitle extends StatelessWidget {
   const SectionTitle({
@@ -21,7 +19,9 @@ class SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = light ? Colors.white : Theme.of(context).colorScheme.onSurface;
+    final color = light
+        ? Colors.white
+        : Theme.of(context).colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
       child: Row(
@@ -61,9 +61,9 @@ class SectionTitle extends StatelessWidget {
               onPressed: onAction,
               child: Text(
                 actionLabel!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: AppColors.gold,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),

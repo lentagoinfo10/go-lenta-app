@@ -1,124 +1,165 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-class AppColors {
-  static const navy = Color(0xFF10285A);
-  static const navyDeep = Color(0xFF0A1B3D);
-  static const gold = Color(0xFFC9A227);
-  static const goldLight = Color(0xFFEED99A);
-  static const cream = Color(0xFFFBF7F1);
-  static const ink = Color(0xFF16233A);
-  static const muted = Color(0xFF6E7A8A);
-  static const line = Color(0xFFE8E1D6);
-
-  // Тёмная палитра
-  static const darkBg = Color(0xFF0F172A);
-  static const darkSurface = Color(0xFF1E293B);
-  static const darkLine = Color(0xFF334155);
-  static const darkInk = Color(0xFFE2E8F0);
-  static const darkMuted = Color(0xFF94A3B8);
-}
+const cobalt = Color(0xFF1553E8);
+const blueFill = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF296DFF), Color(0xFF1041C7)],
+);
 
 ThemeData buildTheme(Brightness brightness) {
-  final isDark = brightness == Brightness.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.navy,
-    brightness: brightness,
-    primary: AppColors.navy,
-    secondary: AppColors.gold,
-  ).copyWith(
-    surface: isDark ? AppColors.darkSurface : Colors.white,
-    onSurface: isDark ? AppColors.darkInk : AppColors.ink,
-    outline: isDark ? AppColors.darkLine : AppColors.line,
-  );
-
-  final scaffoldBg = isDark ? AppColors.darkBg : AppColors.cream;
-
-  return ThemeData(
+  final dark = brightness == Brightness.dark;
+  final background = dark ? const Color(0xFF040405) : const Color(0xFFF5F6F9);
+  final text = dark ? const Color(0xFFF6F6F7) : const Color(0xFF101116);
+  final muted = dark ? const Color(0xFFACADB4) : const Color(0xFF606473);
+  final accent = dark ? const Color(0xFF80A8FF) : const Color(0xFF0F49CB);
+  final border = dark ? const Color(0xFF28282C) : const Color(0xFFDFE2EA);
+  final surface = dark ? const Color(0xFF101012) : Colors.white;
+  final scheme = ColorScheme.fromSeed(seedColor: cobalt, brightness: brightness)
+      .copyWith(
+        primary: accent,
+        onPrimary: dark ? const Color(0xFF05132D) : Colors.white,
+        primaryContainer: dark
+            ? const Color(0xFF12264C)
+            : const Color(0xFFE6EEFF),
+        onPrimaryContainer: accent,
+        surface: surface,
+        onSurface: text,
+        onSurfaceVariant: muted,
+        surfaceContainerLow: dark
+            ? const Color(0xFF19191C)
+            : const Color(0xFFF0F2F7),
+        outlineVariant: border,
+        outline: muted,
+        surfaceTint: Colors.transparent,
+      );
+  final base = ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: scheme,
-    scaffoldBackgroundColor: scaffoldBg,
-  ).copyWith(
-    textTheme: ThemeData(brightness: brightness).textTheme.apply(
-          bodyColor: isDark ? AppColors.darkInk : AppColors.ink,
-          displayColor: isDark ? AppColors.darkInk : AppColors.ink,
+    fontFamily: 'Manrope',
+    fontFamilyFallback: const ['Roboto', 'PdfSans'],
+    scaffoldBackgroundColor: background,
+  );
+  TextStyle headline(double size) => TextStyle(
+    fontFamily: 'Manrope',
+    fontSize: size,
+    fontWeight: FontWeight.w600,
+    height: 1.18,
+    letterSpacing: -0.035 * size,
+    color: text,
+  );
+  final type = base.textTheme
+      .apply(bodyColor: text, displayColor: text)
+      .copyWith(
+        displaySmall: headline(34),
+        headlineMedium: headline(28),
+        headlineSmall: headline(24),
+        titleLarge: headline(20),
+        titleMedium: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 16,
+          height: 1.35,
+          color: text,
         ),
+        labelLarge: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: text,
+        ),
+        bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: text),
+        bodySmall: TextStyle(fontSize: 12, height: 1.45, color: muted),
+      )
+      .apply(
+        fontFamily: 'Manrope',
+        fontFamilyFallback: const ['Roboto', 'PdfSans'],
+      );
+  final radius = BorderRadius.circular(16);
+  final shape = RoundedRectangleBorder(borderRadius: radius);
+  final buttonLabel = const TextStyle(
+    fontFamily: 'Manrope',
+    fontWeight: FontWeight.w700,
+    fontSize: 15,
+  );
+  return base.copyWith(
+    textTheme: type,
     appBarTheme: AppBarTheme(
-      backgroundColor: scaffoldBg,
-      surfaceTintColor: Colors.transparent,
-      foregroundColor: isDark ? AppColors.darkInk : AppColors.ink,
-      elevation: 0,
+      systemOverlayStyle: dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      titleSpacing: 20,
       centerTitle: false,
-      titleTextStyle: TextStyle(
-        color: isDark ? AppColors.darkInk : AppColors.ink,
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.2,
-      ),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      toolbarHeight: 68,
+      backgroundColor: background,
+      foregroundColor: text,
+      titleTextStyle: type.headlineSmall,
     ),
+    dividerTheme: DividerThemeData(space: 1, thickness: 1, color: border),
+    dividerColor: border,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.navy,
+        minimumSize: const Size(48, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        shape: const StadiumBorder(),
+        textStyle: buttonLabel,
+        backgroundColor: cobalt,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        backgroundBuilder: (context, states, child) =>
+            states.contains(WidgetState.disabled)
+            ? child!
+            : Ink(
+                decoration: const ShapeDecoration(
+                  shape: StadiumBorder(),
+                  gradient: blueFill,
+                ),
+                child: child,
+              ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.navy,
-        side: const BorderSide(color: AppColors.navy, width: 1.2),
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        minimumSize: const Size(48, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: shape,
+        side: BorderSide(color: border),
+        textStyle: buttonLabel,
+        foregroundColor: text,
       ),
     ),
-    navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: isDark ? AppColors.darkSurface : Colors.white,
-      surfaceTintColor: isDark ? AppColors.darkSurface : Colors.white,
-      indicatorColor: isDark
-          ? AppColors.gold.withValues(alpha: 0.18)
-          : AppColors.navy.withValues(alpha: 0.08),
-      elevation: 3,
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: states.contains(WidgetState.selected)
-              ? (isDark ? AppColors.goldLight : AppColors.navy)
-              : (isDark ? AppColors.darkMuted : AppColors.muted),
-        ),
-      ),
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(
-          color: states.contains(WidgetState.selected)
-              ? (isDark ? AppColors.goldLight : AppColors.navy)
-              : (isDark ? AppColors.darkMuted : AppColors.muted),
-        ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        textStyle: buttonLabel,
+        foregroundColor: accent,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       filled: true,
-      fillColor: isDark ? AppColors.darkSurface : Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: isDark ? AppColors.darkLine : AppColors.line),
-      ),
+      fillColor: scheme.surfaceContainerLow,
+      hintStyle: TextStyle(color: muted),
+      labelStyle: TextStyle(color: muted),
+      border: OutlineInputBorder(borderRadius: radius),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: isDark ? AppColors.darkLine : AppColors.line),
+        borderRadius: radius,
+        borderSide: BorderSide(color: border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppColors.navy, width: 1.4),
+        borderRadius: radius,
+        borderSide: BorderSide(color: accent, width: 1.5),
       ),
-      labelStyle: TextStyle(color: isDark ? AppColors.darkMuted : AppColors.muted),
     ),
-    dividerTheme: DividerThemeData(
-      color: isDark ? AppColors.darkLine : AppColors.line,
-      thickness: 1,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: surface,
+      surfaceTintColor: Colors.transparent,
     ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: shape,
+    ),
+    popupMenuTheme: PopupMenuThemeData(shape: shape, color: surface),
   );
 }

@@ -1,10 +1,13 @@
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/catalog.dart';
+import '../app_state.dart';
 
 /// Открывает WhatsApp с готовым сообщением менеджеру.
 Future<bool> openWhatsApp(String message) async {
-  final uri = Uri.https('wa.me', '/$whatsAppNumber', {'text': message});
+  final uri = Uri.https('wa.me', '/${AppState.instance.store.whatsapp}', {
+    'text': message,
+  });
   try {
     return await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {
@@ -25,7 +28,7 @@ Future<bool> openUrl(String url) async {
 }
 
 Future<bool> callManager() async {
-  final uri = Uri.parse('tel:+$whatsAppNumber');
+  final uri = Uri.parse('tel:+${AppState.instance.store.whatsapp}');
   try {
     return await launchUrl(uri);
   } catch (_) {
@@ -33,8 +36,6 @@ Future<bool> callManager() async {
   }
 }
 
-/// Текст заявки точно как на сайте:
-/// товар, цена со старой ценой, состав, количество и примерная сумма.
 String productOrderMessage({
   String? category,
   required String title,
@@ -42,24 +43,28 @@ String productOrderMessage({
   int? oldPrice,
   List<String> includes = const [],
   required int quantity,
+  bool kk = false,
 }) {
-  // На сайте в суммах неразрывный пробел, повторяем.
-  String money(int value) => tenge(value).replaceAll(' ', '\u00A0');
-  final head =
-      (category == null || category.isEmpty) ? title : '$category — $title';
-  final lines = <String>[
-    'Здравствуйте! Хочу заказать с сайта GO LENTA:',
-    '✅ $head',
+  final head = (category == null || category.isEmpty)
+      ? title
+      : '$category — $title';
+  return [
+    kk
+        ? 'Сәлеметсіз бе! GO LENTA-дан тапсырыс бергім келеді.'
+        : 'Здравствуйте! Хочу сделать заказ в GO LENTA.',
+    '',
+    head,
+    if (price != null) ...[
+      '${kk ? "Бір данасы" : "За штуку"} — ${tenge(price)}',
+      if (oldPrice != null && oldPrice > price)
+        '${kk ? "Бұрынғы бағасы" : "Старая цена"} — ${tenge(oldPrice)}',
+    ],
+    if (includes.isNotEmpty)
+      '${kk ? "Құрамы" : "В комплекте"} — ${includes.join(", ")}',
+    '${kk ? "Саны" : "Количество"} — $quantity',
     if (price != null)
-      oldPrice != null && oldPrice > price
-          ? '💰 ${money(price)} (вместо ${money(oldPrice)}) / за выпускника'
-          : '💰 ${money(price)}',
-    if (includes.isNotEmpty) 'Входит: ${includes.join(', ')}',
-    'Количество выпускников: $quantity',
-    if (price != null && quantity > 1)
-      'Примерная сумма: ${money(price * quantity)}',
-  ];
-  return lines.join('\n');
+      '${kk ? "Жалпы сома" : "Итого"} — ${tenge(price * quantity)}',
+  ].join('\n');
 }
 
 String orderMessage({
@@ -71,24 +76,21 @@ String orderMessage({
   required String phone,
   String? comment,
   String? design,
+  bool kk = false,
 }) {
-  final lines = <String>[
-    'Здравствуйте! Хочу заказать с GO LENTA:',
+  return [
+    productOrderMessage(
+      title: product,
+      price: price,
+      quantity: quantity,
+      kk: kk,
+    ),
     '',
-    '• $product',
-    if (price != null) '• ${tenge(price)} за выпускника',
-    '',
-    'Количество выпускников: $quantity',
-    if (price != null) 'Примерная сумма: ${tenge(price * quantity)}',
-    '',
-    'Имя: $name',
-    'Город: $city',
-    'Телефон: $phone',
-    if (design != null && design.trim().isNotEmpty) ...[
-      'Дизайн:',
-      ...design.split('\n').map((line) => '• ${line.trim()}'),
-    ],
-    if (comment != null && comment.trim().isNotEmpty) 'Комментарий: $comment',
-  ];
-  return lines.join('\n');
+    '${kk ? "Аты-жөнім" : "Имя"} — $name',
+    '${kk ? "Қала" : "Город"} — $city',
+    'Телефон — $phone',
+    if (design != null && design.trim().isNotEmpty) ...['', design.trim()],
+    if (comment != null && comment.trim().isNotEmpty)
+      '\n${kk ? "Қосымша ақпарат" : "Комментарий"} — ${comment.trim()}',
+  ].join('\n');
 }

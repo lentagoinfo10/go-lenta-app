@@ -23,6 +23,8 @@ class Product {
   final List<String> gifts;
   final String? note;
 
+  bool get isScarf => _scarfCategories.contains(category);
+
   int get discount => (((oldPrice - price) / oldPrice) * 100).round();
 
   String get priceText => tenge(price);
@@ -39,11 +41,15 @@ String tenge(int value) {
   return '${buffer.toString()} ₸';
 }
 
+const _scarfCategories = <String>[
+  'Сатиновые шарф-ленты',
+  'Тканевые шарф-ленты',
+];
+
 const categories = <String>[
   'Выпускники 9–11 классов',
   'Выпускники 4 класса',
-  'Сатиновые шарф-ленты',
-  'Тканевые шарф-ленты',
+  ..._scarfCategories,
 ];
 
 const categoryHints = <String, String>{
@@ -183,10 +189,7 @@ const products = <Product>[
     image: 'assets/img/c4-2.webp',
     price: 1790,
     oldPrice: 2790,
-    includes: [
-      'Лента (именная)',
-      'Пышные банты (2 шт) или бабочка',
-    ],
+    includes: ['Лента (именная)', 'Пышные банты (2 шт) или бабочка'],
     gifts: ['От 15 шт — учителю лента и колокольчик'],
   ),
   Product(
@@ -241,10 +244,7 @@ const products = <Product>[
     image: 'assets/img/satin-1.webp',
     price: 1690,
     oldPrice: 3090,
-    includes: [
-      'Сатиновая шарф-лента (именная)',
-      'Классический колокольчик',
-    ],
+    includes: ['Сатиновая шарф-лента (именная)', 'Классический колокольчик'],
   ),
   Product(
     id: 'sat-2',
@@ -341,9 +341,7 @@ const products = <Product>[
     image: 'assets/img/fabric-classic.webp',
     price: 4790,
     oldPrice: 9190,
-    includes: [
-      'Тканевая шарф-лента с бахромой и окантовкой (именная)',
-    ],
+    includes: ['Тканевая шарф-лента с бахромой и окантовкой (именная)'],
   ),
 ];
 
@@ -358,6 +356,7 @@ class Accessory {
     required this.image,
     required this.price,
     required this.oldPrice,
+    this.category,
   });
 
   final String id;
@@ -365,6 +364,17 @@ class Accessory {
   final String image;
   final int price;
   final int oldPrice;
+  final int? category;
+
+  int get group =>
+      category ??
+      (id.startsWith('a-bell')
+          ? 5
+          : id.startsWith('a-bant') || id == 'a-babochka'
+          ? 6
+          : id.startsWith('a-pogon')
+          ? 7
+          : 4);
 
   int get discount => (((oldPrice - price) / oldPrice) * 100).round();
 }
