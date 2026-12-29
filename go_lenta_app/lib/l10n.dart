@@ -5,8 +5,16 @@ import 'data/translations.dart';
 class L10n {
   static AppLanguage language(BuildContext context) =>
       AppState.of(context).language;
-  static String t(BuildContext context, String key) =>
-      forLanguage(language(context), key);
+  static String t(BuildContext context, String key) {
+    final studio = AppState.of(context).store.studio;
+    for (final r in studio.rows('texts')) {
+      if (r['source'] == key && studio.localized(r).isNotEmpty) {
+        return studio.localized(r);
+      }
+    }
+    return forLanguage(language(context), key);
+  }
+
   static String forLanguage(AppLanguage language, String key) =>
       language == AppLanguage.kk ? _kk[key] ?? catalogKk[key] ?? key : key;
   static bool isKk(BuildContext context) => language(context) == AppLanguage.kk;

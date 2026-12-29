@@ -33,7 +33,7 @@ svg{flex-shrink:0}
 .btn,.icon-btn,.search-btn{min-height:42px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 16px}
 .icon-btn{width:40px;height:40px;min-height:40px;padding:0;background:transparent;border:1px solid transparent;color:var(--muted)}
 .btn:hover:not(:disabled),.icon-btn:hover:not(:disabled),.arrow:hover,.search-btn:hover{background:var(--accent-soft);color:var(--accent)}
-.btn.primary{background:var(--brand);color:white;border-color:transparent;box-shadow:0 4px 9px #1553e818}
+.btn.primary{background:var(--brand);color:white;border-color:transparent;box-shadow:none}
 .btn.primary:hover:not(:disabled){background:#0c40c6;color:#fff}
 .btn.ghost{background:transparent;border-color:transparent}
 .btn.danger,.error{color:var(--danger)}
@@ -120,7 +120,7 @@ kbd{font:600 11px Manrope,sans-serif;margin-left:auto;padding:4px 8px;border-rad
 .drawing:has(.plot-col:nth-of-type(8)) .plot-col:first-of-type small{left:0;transform:none}
 .plot-col:first-of-type .tip{left:0;transform:translateY(calc(-100% - 8px))}
 .plot-col:last-child .tip{transform:translateY(calc(-100% - 8px))}
-.showcase{background:linear-gradient(135deg,#2568f6,#184bdc 75%,#123ebe);color:white;position:relative;overflow:hidden;display:flex;flex-direction:column;isolation:isolate;border:0}
+.showcase{background:linear-gradient(135deg,#7963cf,#5640ab);color:white;position:relative;overflow:hidden;display:flex;flex-direction:column;isolation:isolate;border:0}
 .ribbon-art{position:absolute;width:76%;top:-15px;right:-18%;opacity:.24;z-index:-1}
 .showcase .arrow{background:#ffffff2a;color:white}
 .showcase .arrow:hover{background:white;color:var(--brand)}
@@ -188,7 +188,7 @@ dialog::backdrop{background:#050a204f;backdrop-filter:blur(4px)}
 .pass{position:relative}
 .pass input{width:100%;padding-right:48px!important}
 .pass button{position:absolute;right:2px}
-.login-photo{background:linear-gradient(150deg,transparent 60%,#1646bd36),url('/assets/img/hero-golenta-3.webp') center 30%/cover}
+.login-photo{background:linear-gradient(150deg,transparent 60%,#50348840),url('/assets/img/hero-golenta-3.webp') center 30%/cover}
 @container graph (max-width:550px){.plot-col small{font-size:10px}.plot-col small.minor{display:none}.graph .switch{max-width:100%}}
 @media(max-width:1280px){
   :root{--margin:14px;--gap:14px;--rail:210px}

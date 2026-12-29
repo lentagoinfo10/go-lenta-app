@@ -8,9 +8,13 @@ class Promo {
     required this.badge,
     required this.icon,
     required this.colors,
+    this.id = '',
+    this.link,
     this.image,
   });
 
+  final String id;
+  final Map? link;
   final String title;
   final String subtitle;
   final String badge;

@@ -1,3 +1,4 @@
+import '../widgets/store_image.dart';
 import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../data/catalog.dart';
@@ -82,10 +83,16 @@ class _CatalogScreenState extends State<CatalogScreen> {
     }
   }
 
-  List<Product> _productsFor(String category) {
-    final items = AppState.of(
-      context,
-    ).store.products.where((p) => p.category == category).toList();
+  List<Product> _productsFor(String category, Map? custom) {
+    final s = AppState.of(context).store;
+    final ids = custom?['products']
+        .toString()
+        .split(',')
+        .map((x) => x.trim())
+        .toSet();
+    final items = s.products
+        .where((p) => ids?.contains(p.id) ?? (p.category == category))
+        .toList();
     switch (_sort) {
       case _Sort.featured:
         break;
@@ -104,6 +111,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
     final theme = Theme.of(context);
     final store = AppState.of(context).store;
     final shortScreen = MediaQuery.sizeOf(context).height < 510;
+    final designer = store.studio.nav.contains(1);
+    final extra = store.studio
+        .rows('categories')
+        .where((r) => (r[store.studio.kk ? 'name' : 'ru'] ?? '') != '')
+        .toList();
+    final extraLabels = [
+      for (final row in extra) row[store.studio.kk ? 'name' : 'ru'] as String,
+    ];
     final labels = L10n.isKk(context)
         ? const ['9–11 сынып', '4 сынып', 'Сәтен', 'Мата']
         : const ['9–11 класс', '4 класс', 'Сатин', 'Ткань'];
@@ -114,14 +129,23 @@ class _CatalogScreenState extends State<CatalogScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                Icons.school_rounded,
-                size: 27,
-                color: theme.colorScheme.onSurface,
-              ),
+              if ((store.studio.app['logo'] ?? '') != '')
+                SizedBox.square(
+                  dimension: 28,
+                  child: StoreImage(
+                    store.studio.app['logo'],
+                    fit: BoxFit.contain,
+                  ),
+                )
+              else
+                Icon(
+                  Icons.school_rounded,
+                  size: 27,
+                  color: theme.colorScheme.onSurface,
+                ),
               const SizedBox(width: 9),
               Text(
-                'GO LENTA',
+                store.studio.brand,
                 style: theme.textTheme.titleMedium!.copyWith(
                   fontWeight: FontWeight.w800,
                   fontSize: 20,
@@ -142,11 +166,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
             child: NestedScrollView(
               key: const PageStorageKey('catalog'),
               headerSliverBuilder: (context, _) => [
-                if (!shortScreen)
+                if (!shortScreen && store.studio.enabled('home'))
                   SliverLayoutBuilder(
                     builder: (context, constraints) => SliverToBoxAdapter(
                       child: PromoCarousel(
-                        key: ValueKey(store.revision),
+                        key: ValueKey((
+                          store.revision,
+                          store.home.map((p) => p.id).join(','),
+                        )),
                         promos: store.home,
                         firstSlide: _Cover(onDesign: widget.onOpenDesigner),
                         height:
@@ -174,7 +201,7 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             style: theme.textTheme.headlineSmall,
                           ),
                         ),
-                        if (shortScreen)
+                        if (shortScreen && designer)
                           TextButton.icon(
                             key: const ValueKey('create'),
                             onPressed: widget.onOpenDesigner,
@@ -197,18 +224,28 @@ class _CatalogScreenState extends State<CatalogScreen> {
               body: Column(
                 children: [
                   CategoryStrip(
-                    items: labels,
-                    selected: _category,
+                    items: [...labels, ...extraLabels],
+                    selected: _category.clamp(
+                      0,
+                      labels.length + extra.length - 1,
+                    ),
                     onChange: _selectCategory,
                   ),
                   Expanded(
                     child: PageView.builder(
                       controller: _pages,
-                      itemCount: categories.length,
+                      itemCount: categories.length + extra.length,
                       onPageChanged: (index) =>
                           setState(() => _category = index),
-                      itemBuilder: (context, index) =>
-                          _categoryPage(context, categories[index]),
+                      itemBuilder: (context, index) => _categoryPage(
+                        context,
+                        index < categories.length
+                            ? categories[index]
+                            : extraLabels[index - categories.length],
+                        index < categories.length
+                            ? null
+                            : extra[index - categories.length],
+                      ),
                     ),
                   ),
                 ],
@@ -220,18 +257,24 @@ class _CatalogScreenState extends State<CatalogScreen> {
     );
   }
 
-  Widget _categoryPage(BuildContext context, String category) {
+  Widget _categoryPage(BuildContext context, String category, Map? custom) {
     final theme = Theme.of(context);
     final store = AppState.of(context).store;
-    final items = _productsFor(category);
+    final items = _productsFor(category, custom);
+    final bannersKey = ValueKey((
+      store.revision,
+      store.banners.map((p) => p.id).join(','),
+    ));
     return CustomScrollView(
-      key: PageStorageKey(category),
+      key: PageStorageKey((category, custom?['products'])),
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 2),
             child: Text(
-              L10n.t(context, categoryHints[category]!),
+              custom == null
+                  ? L10n.t(context, categoryHints[category]!)
+                  : category,
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -243,6 +286,17 @@ class _CatalogScreenState extends State<CatalogScreen> {
               child: Text(
                 L10n.t(context, 'В этой категории пока нет товаров'),
                 textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        if (store.studio.app['promoFirst'] == true && store.banners.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: PromoCarousel(
+                key: bannersKey,
+                promos: store.banners,
+                height: 148,
               ),
             ),
           ),
@@ -272,26 +326,29 @@ class _CatalogScreenState extends State<CatalogScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (store.banners.isNotEmpty) ...[
+                if (store.banners.isNotEmpty &&
+                    store.studio.app['promoFirst'] != true) ...[
                   Text(
                     L10n.t(context, 'Акции'),
                     style: theme.textTheme.headlineSmall,
                   ),
                   const SizedBox(height: 12),
                   PromoCarousel(
-                    key: ValueKey(store.revision),
+                    key: bannersKey,
                     promos: store.banners,
                     height: 148,
                   ),
                   const SizedBox(height: 24),
                 ],
-                const CompanyInfo(),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: widget.onOpenDesigner,
-                  icon: const Icon(Icons.draw_outlined, size: 19),
-                  label: Text(L10n.t(context, 'Создать свой дизайн')),
-                ),
+                if (store.studio.enabled('info')) const CompanyInfo(),
+                if (store.studio.nav.contains(1)) ...[
+                  const SizedBox(height: 20),
+                  FilledButton.icon(
+                    onPressed: widget.onOpenDesigner,
+                    icon: const Icon(Icons.draw_outlined, size: 19),
+                    label: Text(L10n.t(context, 'Создать свой дизайн')),
+                  ),
+                ],
               ],
             ),
           ),
@@ -439,35 +496,42 @@ class _Cover extends StatelessWidget {
                                 ),
                               ),
                             ),
-                          const SizedBox(height: 18),
-                          FilledButton(
-                            key: const ValueKey('create'),
-                            onPressed: onDesign,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
+                          if (AppState.of(
+                            context,
+                          ).store.studio.nav.contains(1)) ...[
+                            const SizedBox(height: 18),
+                            FilledButton(
+                              key: const ValueKey('create'),
+                              onPressed: onDesign,
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    kk ? 'Өз дизайным' : 'Свой дизайн',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      kk ? 'Өз дизайным' : 'Свой дизайн',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 7),
-                                const Icon(Icons.north_east_rounded, size: 17),
-                              ],
+                                  const SizedBox(width: 7),
+                                  const Icon(
+                                    Icons.north_east_rounded,
+                                    size: 17,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

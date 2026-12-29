@@ -1,3 +1,4 @@
+import {filterBar} from './shared.js';
 const placements = {home: 'Басты бет', promo: 'Акциялар'};
 const MAX_PRICE = 100_000_000;
 
@@ -58,6 +59,8 @@ export function mountContent(root, page, ui) {
   const library = $('[data-library]');
   const confirm = $('[data-confirm]');
 
+  const syncFilters = filterBar(status, panel);
+
   function matches(item) {
     const query = search.value.trim().toLowerCase();
     return (!filter.value || String(item[group]) === filter.value)
@@ -74,7 +77,9 @@ export function mountContent(root, page, ui) {
   }
 
   function render() {
+
     const all = config[collection].filter(belongs);
+    syncFilters(all,'visible');
     const rows = all.filter(matches);
     const visible = all.filter(item => item.visible).length;
     $('[data-count]').textContent = rows.length;
@@ -215,7 +220,7 @@ export function mountContent(root, page, ui) {
           <div class="ce-choose">
             <button type="button" class="btn" data-pick>${icon('images')} Сурет таңдау</button>
             ${isPromo ? '<button type="button" class="btn ghost" data-remove>Суретті алып тастау</button>' : ''}
-            <small class="muted">JPG, PNG, WebP · 5 МБ дейін</small>
+            <small class="muted">JPG, PNG, WebP · 4 МБ дейін</small>
           </div>
           <label class="ce-toggle"><input type="checkbox" name="visible" role="switch"
             ${data.visible !== false ? 'checked' : ''}>Қолданбада көрсету</label>
@@ -360,8 +365,8 @@ export function mountContent(root, page, ui) {
       const file = input.files[0];
       if (!file) return;
       input.value = '';
-      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || !file.size || file.size > 5*1024*1024) {
-        mediaError.textContent = 'JPG, PNG немесе WebP пішіміндегі 5 МБ дейінгі файл таңдаңыз';
+      if (!['image/jpeg','image/png','image/webp'].includes(file.type) || !file.size || file.size > 4*1024*1024) {
+        mediaError.textContent = 'JPG, PNG немесе WebP пішіміндегі 4 МБ дейінгі файл таңдаңыз';
         return;
       }
       upload.disabled = true;

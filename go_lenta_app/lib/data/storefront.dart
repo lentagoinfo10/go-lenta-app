@@ -1,3 +1,4 @@
+import 'studio.dart';
 import 'catalog.dart' as catalog;
 import 'promos.dart' as ads;
 
@@ -5,6 +6,7 @@ import 'promos.dart' as ads;
 /// catalog is used only before the first valid snapshot is available.
 class Storefront {
   const Storefront({
+    this.studio = const Studio(),
     this.revision = 0,
     this.products = catalog.products,
     this.accessories = catalog.accessories,
@@ -17,11 +19,19 @@ class Storefront {
     this.scarfPrice = 990,
   });
 
+  final Studio studio;
   final int revision, flatPrice, scarfPrice;
   final List<catalog.Product> products;
   final List<catalog.Accessory> accessories;
   final List<ads.Promo> home, banners;
   final String whatsapp, address, hours;
+
+  int get shipping => studio.app['shipping'] as int? ?? 0;
+  String get deliveryInfo {
+    final note = studio.text(studio.app, 'delivery').trim();
+    final fee = shipping == 0 ? '' : catalog.tenge(shipping);
+    return [if (note.isNotEmpty) note, if (fee.isNotEmpty) fee].join(' · ');
+  }
 
   String get phone => whatsapp.length == 11
       ? '+${whatsapp[0]} ${whatsapp.substring(1, 4)} ${whatsapp.substring(4, 7)} ${whatsapp.substring(7, 9)} ${whatsapp.substring(9)}'
@@ -101,16 +111,34 @@ class Storefront {
         );
       }
     }
+    final remote = Studio(data['studio'] as Map? ?? const {}, kk);
     final home = <ads.Promo>[ads.homePromos.first];
     final banners = <ads.Promo>[];
     for (final row in (data['promos'] as List).cast<Map>()) {
       if (row['visible'] == false) continue;
+      final link = remote
+          .rows('links')
+          .where((r) => r['banner'] == row['id'])
+          .firstOrNull;
+      if (link != null && !Studio.active(link)) continue;
       final hero = row['placement'] == 'home';
       final image = row['image'] as String;
       if (image.isNotEmpty && !_photo.hasMatch(image)) {
         throw const FormatException('Invalid banner');
       }
       final list = hero ? home : banners;
+      final shipping = remote.app['shipping'] as int? ?? 0;
+      final title = text(row, 'title');
+      final subtitle = text(row, 'subtitle');
+      // Replace only the bundled free-shipping copy, keeping custom promotions.
+      final paid = shipping > 0;
+      final defaultHeadline =
+          row['id'] == 'promo-3' &&
+          title == (kk ? 'Тегін жеткізу' : 'Бесплатная доставка');
+      final defaultCaption =
+          row['id'] == 'home-3' &&
+          subtitle ==
+              (kk ? 'Әр тапсырысқа тегін' : 'Бесплатно к каждому заказу');
       final templates = hero ? ads.homePromos : ads.promoBanners;
       final index = int.tryParse((row['id'] as String).split('-').last);
       final template =
@@ -118,8 +146,12 @@ class Storefront {
               templates.length];
       list.add(
         ads.Promo(
-          title: text(row, 'title'),
-          subtitle: text(row, 'subtitle'),
+          id: row['id'],
+          link: link,
+          title: paid && defaultHeadline
+              ? '${kk ? 'Жеткізу' : 'Доставка'} · ${catalog.tenge(shipping)}'
+              : title,
+          subtitle: paid && defaultCaption ? catalog.tenge(shipping) : subtitle,
           badge: text(row, 'badge'),
           icon: template.icon,
           colors: template.colors,
@@ -137,7 +169,8 @@ class Storefront {
       products: products,
       accessories: accessories,
       home: home,
-      banners: banners,
+      studio: remote,
+      banners: remote.enabled('banners') ? banners : const [],
       whatsapp: phone,
       address: text(settings, 'address'),
       hours: text(settings, 'hours'),

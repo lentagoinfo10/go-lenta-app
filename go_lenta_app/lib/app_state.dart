@@ -27,9 +27,19 @@ class AppState extends ChangeNotifier {
   void publishStore(Map<String, dynamic> data) {
     final kk = Storefront.fromJson(data, kk: true);
     final ru = Storefront.fromJson(data, kk: false);
+    _scheduled = kk.studio.rows('links').isNotEmpty ? data : null;
     _kk = kk;
     _ru = ru;
     notifyListeners();
+  }
+
+  Map<String, dynamic>? _scheduled;
+  void refreshStudio() {
+    if (_scheduled != null) {
+      publishStore(_scheduled!);
+    } else {
+      notifyListeners();
+    }
   }
 
   void _applySystemUi() {

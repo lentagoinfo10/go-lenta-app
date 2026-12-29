@@ -14,6 +14,10 @@ export function check(condition, message = 'Деректерді тексері�
 
 export const assetPattern = /^assets\/img\/[\w-]+\.(webp|png|jpe?g)$/;
 export const uploadPattern = /^\/uploads\/[a-f0-9]{64}\.(webp|png|jpg)$/;
+export function available(paths, path) {
+  if (paths.fileExists) return paths.fileExists(path);
+  return existsSync(join(path.startsWith('/uploads/') ? paths.data : paths.app, path));
+}
 const reference = /^[a-zA-Z0-9_-]{1,80}$/;
 const identifier = /^[0-9a-f]{32}$/;
 const types = new Set(['open', 'view', 'designer', 'whatsapp']);
@@ -46,8 +50,7 @@ function entries(items, isPromo, paths) {
     const image = text(row.image, 180, !isPromo);
     if (image) {
       check(
-        (assetPattern.test(image) && existsSync(join(paths.app, image))) ||
-        (uploadPattern.test(image) && existsSync(join(paths.data, image))),
+        (assetPattern.test(image) || uploadPattern.test(image)) && available(paths, image),
         'Суретті кітапханадан таңдаңыз немесе қайта жүктеңіз',
       );
     }

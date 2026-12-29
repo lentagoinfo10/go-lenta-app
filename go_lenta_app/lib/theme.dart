@@ -8,16 +8,20 @@ const blueFill = LinearGradient(
   colors: [Color(0xFF296DFF), Color(0xFF1041C7)],
 );
 
-ThemeData buildTheme(Brightness brightness) {
+ThemeData buildTheme(Brightness brightness, {Color? brand}) {
   final dark = brightness == Brightness.dark;
   final background = dark ? const Color(0xFF040405) : const Color(0xFFF5F6F9);
   final text = dark ? const Color(0xFFF6F6F7) : const Color(0xFF101116);
   final muted = dark ? const Color(0xFFACADB4) : const Color(0xFF606473);
-  final accent = dark ? const Color(0xFF80A8FF) : const Color(0xFF0F49CB);
+  final accent =
+      brand ?? (dark ? const Color(0xFF80A8FF) : const Color(0xFF0F49CB));
   final border = dark ? const Color(0xFF28282C) : const Color(0xFFDFE2EA);
   final surface = dark ? const Color(0xFF101012) : Colors.white;
-  final scheme = ColorScheme.fromSeed(seedColor: cobalt, brightness: brightness)
-      .copyWith(
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: brand ?? cobalt,
+        brightness: brightness,
+      ).copyWith(
         primary: accent,
         onPrimary: dark ? const Color(0xFF05132D) : Colors.white,
         primaryContainer: dark
@@ -105,7 +109,7 @@ ThemeData buildTheme(Brightness brightness) {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         shape: const StadiumBorder(),
         textStyle: buttonLabel,
-        backgroundColor: cobalt,
+        backgroundColor: brand ?? cobalt,
         foregroundColor: Colors.white,
         backgroundBuilder: (context, states, child) =>
             states.contains(WidgetState.disabled)

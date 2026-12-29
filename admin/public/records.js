@@ -1,4 +1,4 @@
-import {api, esc, icon, icons, date, money, productName, toast, exportCsv} from './shared.js';
+import {filterBar, api, esc, icon, icons, date, money, productName, toast, exportCsv} from './shared.js';
 
 const statuses={new:'Жаңа', processing:'Өңделуде', done:'Аяқталды', cancelled:'Бас тартылды'};
 
@@ -15,7 +15,7 @@ export function mountRecords(root,page,ui){
   root.innerHTML=`<div class="card records">
     <div class="table-tools">
       <h2>${people?'Бірегей орнатулар':'WhatsApp өтінімдері'} <span class="pill" id="count"></span></h2>
-      <input type="search" placeholder="${people?'Код немесе нұсқа':'Тауар атауы'}" aria-label="Іздеу">
+      <label class="record-search">${icon("search",17)}<input type="search" placeholder="${people?'Код немесе нұсқа':'Тауар атауы'}" aria-label="Іздеу"></label>
       <select aria-label="Сүзгі"><option value="">${people?'Барлық тіл':'Барлық күй'}</option>
       ${Object.entries(filters).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
     </div>
@@ -24,9 +24,11 @@ export function mountRecords(root,page,ui){
   </div>`;
   const input=root.querySelector('input'),filter=root.querySelector('select');
   const body=root.querySelector('tbody'),pager=root.querySelector('.pagination');
+  const syncFilters=filterBar(filter,root.querySelector('.records'));
   let offset=0, filtered=[];
   const limit=25;
   function draw(){
+    syncFilters(rows,people?'lang':'status');
     const q=input.value.toLowerCase().trim();
     filtered=rows.filter(r=>(!filter.value || (people?r.lang:r.status)===filter.value)
       && (!q || (people?r.id+' '+r.version:name(r)).toLowerCase().includes(q)));
@@ -39,7 +41,7 @@ export function mountRecords(root,page,ui){
         ${Object.entries(statuses).map(([k,v])=>`<option value="${k}" ${r.status===k?'selected':''}>${v}</option>`).join('')}
       </select></td>`;
       return '<tr>'+values.join('')+'</tr>';
-    }).join('') || `<tr><td class="empty" colspan="${fields.length}">${rows.length?'Сүзгіге сәйкес нәтиже жоқ.':people?'Қолданба алғаш рет қосылғанда деректер осында шығады.':'Әзірге өтінім жоқ.'}</td></tr>`;
+    }).join('') || `<tr><td class="empty" colspan="${fields.length}"><span class="empty-icon">${icon(rows.length?"search-x":people?"users":"inbox",26)}</span>${rows.length?'Сүзгіге сәйкес нәтиже жоқ.':people?'Қолданба алғаш рет қосылғанда деректер осында шығады.':'Әзірге өтінім жоқ.'}</td></tr>`;
     pager.innerHTML=filtered.length<=limit?'':`<button class="btn" ${offset===0?'disabled':''}>Алдыңғы</button>
       ${offset+1}–${Math.min(offset+limit,filtered.length)} / ${filtered.length}
       <button class="btn" ${offset+limit>=filtered.length?'disabled':''}>Келесі</button>`;
@@ -75,13 +77,13 @@ export function mountSettings(root,ui){
       <input name="${key}" required type="${type}" value="${esc(ui.config.settings[key])}"
       ${type==='number'?'min="1" max="100000000" step="1"':type==='tel'?'pattern="7[0-9]{10}" title="77020041465" maxlength="11"':'maxlength="'+(key.startsWith('hours')?250:500)+'"'}></label>`;
   root.innerHTML=`<div class="settings-grid">
-    <form class="card" id="store-form"><h2>Байланыс деректері</h2>
+    <form class="card" id="store-form"><h2>${icon("contact")} Байланыс деректері</h2>
       ${field(labels[0])}<small class="muted">7-ден басталатын 11 санды бос орынсыз енгізіңіз.</small>
       <div class="pairs">${labels.slice(1,5).map(field).join('')}</div>
-      <h2>Конструктордағы бір дана бағасы</h2>
+      <h2>${icon("tags")} Конструктордағы бір дана бағасы</h2>
       <div class="pairs">${labels.slice(5).map(field).join('')}</div>
       <button class="btn primary" type="submit">${icon('save')} Өзгерістерді сақтау</button></form>
-    <form class="card" id="password-form"><h2>Құпиясөзді өзгерту</h2>
+    <form class="card" id="password-form"><h2>${icon("lock-keyhole")} Құпиясөзді өзгерту</h2>
       <label class="field">Қазіргі құпиясөз<input type="password" required autocomplete="current-password" maxlength="128" name="currentPassword"></label>
       <label class="field">Жаңа құпиясөз<input type="password" minlength="10" maxlength="128" required name="newPassword" autocomplete="new-password"></label>
       <small class="muted">Кемінде 10 таңба қолданыңыз.</small>

@@ -3,14 +3,25 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "engines": { "node": ">=22.15" },
+  "engines": {
+    "node": ">=22.15"
+  },
   "scripts": {
     "start": "node server.mjs",
+    "prepare:vercel": "node prepare-vercel.mjs",
     "test": "node --test tests/server*.mjs",
     "test:ui": "node tests/ui.mjs"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.1",
+    "firebase-admin": "^14.7.0",
     "lucide": "0.544.0"
+  },
+  "overrides": {
+    "firebase-admin": {
+      "@firebase/database-compat": "2.1.7",
+      "@firebase/database-types": "1.0.22"
+    }
   },
   "devDependencies": {
     "playwright-core": "1.57.0"

@@ -43,6 +43,7 @@ String productOrderMessage({
   int? oldPrice,
   List<String> includes = const [],
   required int quantity,
+  int shipping = 0,
   bool kk = false,
 }) {
   final head = (category == null || category.isEmpty)
@@ -62,8 +63,9 @@ String productOrderMessage({
     if (includes.isNotEmpty)
       '${kk ? "Құрамы" : "В комплекте"} — ${includes.join(", ")}',
     '${kk ? "Саны" : "Количество"} — $quantity',
+    if (shipping > 0) '${kk ? "Жеткізу" : "Доставка"} — ${tenge(shipping)}',
     if (price != null)
-      '${kk ? "Жалпы сома" : "Итого"} — ${tenge(price * quantity)}',
+      '${kk ? "Жалпы сома" : "Итого"} — ${tenge(price * quantity + shipping)}',
   ].join('\n');
 }
 
@@ -71,6 +73,7 @@ String orderMessage({
   required String product,
   int? price,
   required int quantity,
+  int shipping = 0,
   required String name,
   required String city,
   required String phone,
@@ -83,6 +86,7 @@ String orderMessage({
       title: product,
       price: price,
       quantity: quantity,
+      shipping: shipping,
       kk: kk,
     ),
     '',

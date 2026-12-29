@@ -1,3 +1,4 @@
+import '../app_state.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n.dart';
@@ -75,12 +76,14 @@ class FloatingNavigation extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (i, item) in _items.indexed)
+                      for (final i in AppState.of(context).store.studio.nav)
                         Expanded(
                           child: _Destination(
                             index: i,
-                            label: L10n.t(context, item.$3),
-                            icon: i == selectedIndex ? item.$2 : item.$1,
+                            label: L10n.t(context, _items[i].$3),
+                            icon: i == selectedIndex
+                                ? _items[i].$2
+                                : _items[i].$1,
                             selected: i == selectedIndex,
                             duration: duration,
                             onTap: () => onDestinationSelected(i),

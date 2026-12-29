@@ -1,0 +1,130 @@
+/* The catalog, shop controls and the order board share a single workspace. */
+.shell {
+  --pad:clamp(14px,1.45vw,24px);
+  --gap:clamp(10px,1.2vw,20px);
+  --rail:clamp(222px,17vw,262px);
+  --margin:clamp(12px,1.5vw,24px);
+  width:100%;
+  max-width:1900px;
+  margin:0 auto;
+  padding:var(--margin);
+  gap:var(--margin);
+  grid-template-columns:var(--rail) minmax(0,1fr);
+  box-shadow:none;
+}
+.shell .workspace {min-height:0}
+.shell #page {padding:0;gap:var(--gap)}
+.shell .page-head {padding:24px 3px 20px;gap:14px}
+.shell .page-head h1 {font-size:clamp(25px,2.25vw,38px);font-weight:760}
+.shell .page-head p {max-width:64ch;color:var(--muted)}
+.shell .btn.primary {background:linear-gradient(135deg,#8455ee,#633bdc);box-shadow:inset 0 0 0 1px #ffffff30,0 3px 8px #6c39da24}
+.shell .btn.primary:hover:not(:disabled) {background:#5931cc}
+.shell .topbar {
+  border:var(--edge);
+  border-radius:var(--curve);
+  background:var(--panel);
+  padding:10px 14px 10px var(--pad);
+  min-height:66px;
+}
+.crumb {min-width:0;white-space:nowrap}
+.crumb b {overflow:hidden;text-overflow:ellipsis}
+.shell .search-btn {background:var(--soft);border-color:var(--line)}
+.shell .search-btn kbd {background:var(--panel)}
+.shell #sidebar {overflow:hidden;background:var(--panel)}
+.brand-row {display:flex;align-items:center;justify-content:space-between;padding:19px 16px;border-bottom:var(--edge)}
+.shell .brand-link {padding:0}
+.shell .brand img {height:40px;width:40px;filter:hue-rotate(29deg)}
+.shell .brand small {font-size:11px}
+#close-menu {display:none}
+.shell nav {
+  padding:0 10px 14px;
+  margin:0;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line) transparent;
+}
+.shell nav h2 {margin:19px 12px 7px;letter-spacing:.1em;font-size:10px}
+.shell nav a {
+  min-height:39px;
+  height:auto;
+  border-radius:11px;
+  padding:9px 11px;
+  font-size:13px;
+  font-weight:650;
+  gap:10px;
+  margin:2px 0;
+  line-height:1.4;
+}
+.shell #sidebar nav a[aria-current] {
+  color:white;
+  background:linear-gradient(135deg,#8658ea,#693cd8);
+  box-shadow:0 4px 9px #6531bd1c;
+  font-weight:740;
+}
+.shell #sidebar nav a[aria-current] svg {background:transparent;color:currentColor}
+.shell #inbox:not(:empty) {background:var(--brand);color:white;font-size:11px}
+.shell #sidebar nav a[aria-current] #inbox:not(:empty) {color:#5931cc;background:white}
+.shell .account {background:var(--panel);padding:12px 14px}
+.account .initials {flex-shrink:0;border-radius:12px;background:var(--glow);color:white;font-size:13px}
+.account div {min-width:0}
+.account :is(b,small) {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.login .login-main {justify-content:center;gap:32px}
+#login .field+.field {margin-top:16px}
+#login label input {width:100%}
+.login .login-main .brand {padding-bottom:0;border:0}
+#search {overflow:auto}
+#search .search-line {position:sticky;top:0;z-index:1}
+#search .hits a {overflow-wrap:anywhere}
+@media(min-width:961px) {
+  .shell {display:grid}
+  .shell #sidebar {height:calc(100dvh - 2 * var(--margin));top:var(--margin)}
+}
+@media(min-width:961px) and (max-width:1190px) {
+  .shell .kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shell .dash-row:not(.even) {grid-template-columns:minmax(0,1fr)}
+  .shell .kpi-body {margin:10px 0}
+  .shell .topbar {gap:10px}
+  .shell .online span {display:none}
+  .shell .filter-bar button {padding:12px}
+}
+@media(max-width:960px) {
+  .shell {display:block}
+  .shell .topbar {padding:8px;min-height:58px}
+  .shell .brand-row {padding:12px}
+  #close-menu {display:flex}
+  .shell #sidebar nav {margin-top:0}
+  body:has(.drawer-open) {overflow:hidden}
+  .shell nav a {min-height:42px}
+}
+@media(max-width:720px) {
+  .shell .crumb {font-size:0;gap:0;flex:1}
+  .shell .crumb svg,.shell .crumb b {display:none}
+  .shell .crumb::before {content:'GO LENTA';color:var(--ink);font-size:15px;font-weight:800;letter-spacing:-.035em}
+  .shell .online:not(.offline) {display:none}
+  .shell .page-head {padding:17px 2px}
+  .shell .page-head:has(.head-actions > #refresh:only-child) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:start;
+  }
+  .shell .page-head:has(.head-actions > #refresh:only-child) h1 {padding-top:4px}
+  .shell .page-head .head-actions:has(> #refresh:only-child) {width:auto}
+  .shell .page-head p {font-size:12px}
+  .shell .online.offline {display:flex}
+  .shell .online.offline span {display:none}
+}
+@media(max-width:480px) {
+  .shell {--margin:10px;--pad:13px}
+  .shell .head-actions {justify-content:flex-start;gap:7px}
+  .shell .head-actions .switch {margin-right:auto}
+  .shell .head-actions .switch button {padding-inline:7px}
+  .shell .head-actions .btn {padding-inline:11px}
+  .shell .kpi-label {align-items:flex-start;line-height:1.35}
+  .shell .kpi-foot {display:block;line-height:1.45}
+  .shell .activity time {white-space:normal;max-width:64px;text-align:right}
+  .login .login-box {padding:6px}
+  .login .login-main {padding:23px 17px}
+  #search .hits small {font-size:10px}
+}

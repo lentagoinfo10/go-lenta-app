@@ -1,7 +1,9 @@
+import {init,validate,audit} from './studio.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
+import { isDeepStrictEqual as equal } from 'node:util';
 import { check, validateBatch, validateConfig } from './validation.mjs';
 
 const dayFormatter = new Intl.DateTimeFormat('sv-SE', {
@@ -14,12 +16,55 @@ const metrics = `count(DISTINCT installId) activeUsers,
   count(*) FILTER (WHERE type='open') opens, count(*) FILTER (WHERE type='view') views,
   count(*) FILTER (WHERE type='designer') designers, count(*) FILTER (WHERE type='whatsapp') whatsapp`;
 
+// The main editor publishes immediately. Carry unrelated changes into a saved
+// Studio draft, leaving overlapping edits stale for explicit review in Studio.
+function advanceDraft(db, old, next, stock) {
+  const row = db.prepare('SELECT content FROM draft WHERE id=1').get();
+  if (!row) return;
+  const draft = JSON.parse(row.content);
+  if (draft.revision !== old.revision) return;
+  if (stock) {
+    const option = draft.studio?.items.find(o => o.item === stock.item);
+    if (!option) return;
+    option.stock += stock.delta;
+    if (option.stock < 0 || option.stock > 100_000_000) return;
+  } else {
+    for (const key of ['products', 'promos', 'settings', 'studio']) {
+      if (equal(old[key], next[key]) || equal(draft[key], next[key])) continue;
+      if (equal(draft[key], old[key])) {
+        draft[key] = next[key];
+        continue;
+      }
+      if (key !== 'products' && key !== 'promos') return;
+      const previous = old[key];
+      if (previous.length !== next[key].length) return;
+      const byId = new Map(draft[key].map(p => [p.id, p]));
+      for (const [i, p] of next[key].entries()) {
+        const base = previous[i];
+        if (base.id !== p.id) return;
+        const target = byId.get(p.id);
+        if (equal(p, base) || equal(p, target)) continue;
+        if (!equal(base, target)) return;
+        Object.assign(target, p);
+      }
+    }
+  }
+  draft.revision = next.revision;
+  db.prepare('UPDATE draft SET version=version+1, content=? WHERE id=1').run(JSON.stringify(draft));
+}
+
 export class Store {
   constructor(paths) {
     this.paths = paths;
     mkdirSync(join(paths.data, 'uploads'), { recursive: true, mode: 0o700 });
     this.passwordFile = join(paths.data, 'password.txt');
     this.db = new DatabaseSync(join(paths.data, 'go-lenta.sqlite'));
+    if (paths.cloud) {
+      this.db.exec('CREATE TABLE IF NOT EXISTS media(path TEXT PRIMARY KEY)');
+      paths.fileExists = path => path.startsWith('/uploads/')
+        ? Boolean(this.db.prepare('SELECT 1 FROM media WHERE path=?').get(path))
+        : paths.bundled.includes(path);
+    }
     this.db.exec(`
       PRAGMA busy_timeout=4000;
       PRAGMA journal_mode=WAL;
@@ -38,16 +83,23 @@ export class Store {
       );
       CREATE INDEX IF NOT EXISTS installs_day ON installs(firstDay);
     `);
+    init(this.db);
     if (!this.db.prepare('SELECT 1 FROM config').get()) {
       const config = validateConfig(JSON.parse(readFileSync(paths.seed, 'utf8').replace(/^\uFEFF/, '')), paths);
       this.db.prepare('INSERT OR IGNORE INTO config VALUES (1, ?, ?)').run(config.revision, JSON.stringify(config));
     }
     if (!this.db.prepare('SELECT 1 FROM credentials').get()) {
       // Never log a password. The one-time file is removed after the first change.
-      if (!existsSync(this.passwordFile)) {
-        writeFileSync(this.passwordFile, randomBytes(18).toString('base64url'), { flag: 'wx', mode: 0o600 });
+      if (paths.cloud) {
+        const [salt, hash] = (paths.bootstrap || '').trim().split('.');
+        check(/^[a-f0-9]{32}$/.test(salt) && /^[a-f0-9]{128}$/.test(hash), 'Баптау қажет', 503);
+        this.db.prepare('INSERT INTO credentials VALUES(1, ?, ?)').run(salt, Buffer.from(hash, 'hex'));
+      } else {
+        if (!existsSync(this.passwordFile)) {
+          writeFileSync(this.passwordFile, randomBytes(18).toString('base64url'), { flag: 'wx', mode: 0o600 });
+        }
+        this.setPassword(readFileSync(this.passwordFile, 'utf8').trim());
       }
-      this.setPassword(readFileSync(this.passwordFile, 'utf8').trim());
     }
     this.db.prepare('DELETE FROM sessions WHERE expires <= ?').run(Date.now());
   }
@@ -78,7 +130,7 @@ export class Store {
   }
 
   session(cookie = '') {
-    const value = /(?:^|;\s*)go_lenta_session=([0-9a-f]{64})(?:;|$)/.exec(cookie)?.[1];
+    const value = (this.paths.demo ? /(?:^|;\s*)go_lenta_demo=([0-9a-f]{64})(?:;|$)/ : /(?:^|;\s*)go_lenta_session=([0-9a-f]{64})(?:;|$)/).exec(cookie)?.[1];
     if (!value) return null;
     return this.db.prepare('SELECT hash FROM sessions WHERE hash=? AND expires>?')
       .get(digest(value), Date.now())?.hash;
@@ -97,20 +149,25 @@ export class Store {
     return config;
   }
 
-  saveConfig(body) {
-    const data = validateConfig(body, this.paths);
+  saveConfig(body, user = {name:'Admin'}, {publish = false, stock} = {}) {
+    const old=this.getConfig();
+    const data=validate(body,this.paths);
+    if (!publish && old.studio && !body.studio) data.studio=old.studio;
     const revision = data.revision++;
     const result = this.db.prepare('UPDATE config SET revision=?, content=? WHERE revision=?')
       .run(data.revision, JSON.stringify(data), revision);
     check(result.changes, 'Деректер өзгерді. Бетті жаңартып, қайта сақтаңыз', 409);
+    if (!publish) advanceDraft(this.db, old, data, stock);
+    audit(this.db,user,'Жарияланды · v'+data.revision,old);
     return data;
   }
 
   transaction(callback) {
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      callback();
+      const result = callback();
       this.db.exec('COMMIT');
+      return result;
     } catch (error) {
       this.db.exec('ROLLBACK');
       throw error;

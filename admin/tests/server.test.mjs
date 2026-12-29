@@ -177,3 +177,78 @@ test('login attempts are rate-limited', async t => {
   }
   assert.equal((await f.admin('/api/login', json({ password: 'incorrect' }))).status, 429);
 });
+
+test('studio draft, publish, quote, CRM, restore and restricted staff access',async t=>{
+  const f=await fixture(t),admin=await f.login();
+  const state=async()=> (await admin('/api/studio')).json();
+  const data=(await state()).config;
+  data.studio={app:{crm:true,shipping:200},items:[{item:data.products.find(p=>p.visible).id,stock:20}],rules:[{code:'SALE',min:10,percent:10}]};
+  const save=(version,publish)=>admin('/api/studio',json({version,data,publish},'PUT'));
+  assert.equal((await save(0,false)).status,200);
+  assert.equal((await (await f.app('/api/app/config')).json()).studio,undefined);
+  assert.equal((await save(0,true)).status,409);
+  assert.equal((await save(1,true)).status,200);
+  const published=(await state()).config;
+  const p=published.products.find(p=>p.visible);
+  const order={id:id(),name:'Тест',phone:'70000000000',city:'Алматы',item:p.id,qty:10,code:'sale',revision:published.revision,amount:1};
+  assert.equal((await f.app('/api/app/orders',json(order))).status,409);
+  order.amount=Math.round(p.price*.9)*10+200;
+  for(let i=0;i<2;i++)assert.equal((await f.app('/api/app/orders',json(order))).status,200);
+  const rows=await (await admin('/api/orders')).json();
+  assert.equal(rows.length,1);
+  assert.equal((await admin('/api/orders',json({...rows[0],stage:2,paid:100},'PATCH'))).status,200);
+  assert.equal((await admin('/api/orders',json(rows[0],'PATCH'))).status,409);
+  assert.equal((await state()).config.studio.items[0].stock,10);
+  assert.equal((await admin('/api/orders',json({id:rows[0].id,stage:6,paid:0,version:2},'PATCH'))).status,200);
+  assert.equal((await state()).config.studio.items[0].stock,20);
+  const person={name:'testuser',role:'production',password:id()};
+  assert.equal((await admin('/api/worker',json(person))).status,200);
+  const session=await f.admin('/api/login',json({...person,name:' '+person.name+' '}));
+  const headers={cookie:session.headers.get('set-cookie').split(';')[0]};
+  assert.equal((await f.admin('/api/config',{headers})).status,403);
+  const [limited]=await (await f.admin('/api/orders',{headers})).json();
+  assert.equal(limited.phone,undefined);
+  assert.equal(limited.amount,undefined);
+  await admin('/api/worker',json({name:person.name,remove:true}));
+  assert.equal((await f.admin('/api/orders',{headers})).status,401);
+  const snap=(await state()).history.findLast(h=>h.restore);
+  assert.equal((await admin('/api/restore',json({id:snap.id,revision:(await state()).config.revision,version:0}))).status,200);
+  assert.equal((await state()).draft.studio,undefined);
+  assert.equal((await f.app('/api/orders')).status,404);
+});
+
+test('saved drafts retain edits through stock changes and independent dashboard updates', async t => {
+  const f = await fixture(t);
+  const admin = await f.login();
+  const state = async () => (await admin('/api/studio')).json();
+  const save = (data, version, publish) => admin('/api/studio', json({data, version, publish}, 'PUT'));
+  const seed = (await state()).config;
+  const item = seed.products[0];
+  seed.studio = {app:{crm:true}, items:[{item:item.id, stock:10}]};
+  assert.equal((await save(seed, 0, true)).status, 200);
+  const edit = (await state()).config;
+  edit.products[0].titleKk = 'Жаңа атау';
+  assert.equal((await save(edit, 0, false)).status, 200);
+  const order = {id:id(), name:'Тест', phone:'70000000000', item:item.id,
+    qty:7, amount:7*item.price, revision:edit.revision};
+  const send = body => f.app('/api/app/orders', json(body));
+  assert.equal((await send(order)).status, 200);
+  const patch = (stage, version) => admin('/api/orders', json({id:order.id, paid:0, stage, version}, 'PATCH'));
+  assert.equal((await patch(1, 1)).status, 200);
+  assert.equal((await send(order)).status, 200);
+  assert.equal((await send({...order, name:'Басқа'})).status, 409);
+  assert.equal((await save(edit, 1, true)).status, 409);
+  const reserved = await state();
+  assert.equal(reserved.draft.studio.items[0].stock, 3);
+  assert.equal(reserved.draft.revision, reserved.config.revision);
+  reserved.config.products[1].titleKk = 'Екінші атау';
+  delete reserved.config.studio; // Existing dashboard clients omit the Studio fields.
+  assert.equal((await admin('/api/config', json(reserved.config, 'PUT'))).status, 200);
+  const current = await state();
+  assert.equal(current.draft.products[0].titleKk, 'Жаңа атау');
+  assert.equal(current.draft.products[1].titleKk, 'Екінші атау');
+  assert.equal((await save(current.draft, current.version, true)).status, 200);
+  assert.equal((await state()).config.studio.items[0].stock, 3);
+  assert.equal((await patch(6, 2)).status, 200);
+  assert.equal((await state()).config.studio.items[0].stock, 10);
+});

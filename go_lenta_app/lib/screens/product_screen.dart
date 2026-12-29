@@ -1,3 +1,4 @@
+import '../widgets/studio_widgets.dart';
 import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../data/catalog.dart';
@@ -113,6 +114,7 @@ class ProductScreen extends StatelessWidget {
                 Text(t(product.category), style: theme.textTheme.bodySmall),
                 const SizedBox(height: 6),
                 Text(title, style: theme.textTheme.headlineMedium),
+                Extras(product.id),
                 const SizedBox(height: 8),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -141,7 +143,11 @@ class ProductScreen extends StatelessWidget {
                   ('Входит', product.includes, Icons.done_rounded),
                   (
                     'В подарок',
-                    [...product.gifts, commonBonuses[0], commonBonuses[1]],
+                    [
+                      ...product.gifts,
+                      commonBonuses[0],
+                      if (store.shipping == 0) commonBonuses[1],
+                    ],
                     Icons.card_giftcard_outlined,
                   ),
                 ]) ...[
@@ -183,10 +189,15 @@ class ProductScreen extends StatelessWidget {
                     style: theme.textTheme.titleMedium,
                   ),
                   children: [
-                    for (final s in steps.values)
+                    for (final s in steps.entries)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: Text(t(s), style: theme.textTheme.bodyMedium),
+                        title: Text(
+                          s.key == 'Доставка' && store.deliveryInfo.isNotEmpty
+                              ? store.deliveryInfo
+                              : t(s.value),
+                          style: theme.textTheme.bodyMedium,
+                        ),
                       ),
                   ],
                 ),
@@ -204,7 +215,10 @@ class ProductScreen extends StatelessWidget {
                   Text(t('Акции'), style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 12),
                   PromoCarousel(
-                    key: ValueKey(store.revision),
+                    key: ValueKey((
+                      store.revision,
+                      store.banners.map((p) => p.id).join(','),
+                    )),
                     promos: store.banners,
                     height: 148,
                   ),

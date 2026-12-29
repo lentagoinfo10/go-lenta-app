@@ -1,13 +1,19 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../config.dart';
 import '../app_state.dart';
+import '../config.dart';
 import '../data/catalog.dart';
+import '../data/studio.dart';
 import '../l10n.dart';
 import '../services/design_pdf.dart';
 import '../services/mobile_sync.dart';
+import '../services/push.dart';
 import '../services/whatsapp.dart';
 import 'panel.dart';
 import 'ribbon_preview.dart';
@@ -95,11 +101,68 @@ class _OrderSheetState extends State<OrderSheet> {
   final _comment = TextEditingController();
   late int _qty = widget.initialQty;
   _Action? _busy;
+  late final _orderId = MobileSync.instance.newId();
+  String _code = '', _school = '', _grade = '', _color = '', _size = '';
+  bool _consent = false;
+  String? _failure;
+  bool _sent = false, _filled = false;
+  @override
+  void initState() {
+    super.initState();
+    MobileSync.instance.journey('open');
+  }
+
+  void _formStarted() {
+    if (_filled) return;
+    _filled = true;
+    MobileSync.instance.journey('fill');
+  }
+
+  final _initialRevision = AppState.instance.store.revision;
+  Studio get _remote => AppState.instance.store.studio;
+  bool get _crm => _remote.app['crm'] == true;
+  int get _shipping => _remote.app['shipping'] ?? 0;
+  int get _price {
+    final extra = widget.pdfDesign?.surcharge ?? 0;
+    return AppState.instance.store.studio.unit(
+          widget.itemId,
+          _qty,
+          (widget.price ?? 0) - extra,
+          _code,
+        ) +
+        extra;
+  }
+
+  int get _amount => _price * _qty + _shipping;
+  Map get _opt => AppState.instance.store.studio.options(widget.itemId);
+  bool get _canSubmit =>
+      _busy == null &&
+      !_sent &&
+      (!_crm || _consent) &&
+      _remote.app['paused'] != true &&
+      _remote.app['maintenance'] != true &&
+      (_opt['stock'] == null || _qty <= _opt['stock']) &&
+      _initialRevision == AppState.instance.store.revision;
+  String get _gift =>
+      (_remote.app['giftAt'] ?? 0) > 0 && _qty >= _remote.app['giftAt']
+      ? _remote.text(_remote.app, 'gift')
+      : '';
+  String get _additional => [
+    if (_color.isNotEmpty) _color,
+    if (_size.isNotEmpty) _size,
+    if (_gift.isNotEmpty) _gift,
+  ].join('\n');
+  String get _delivery =>
+      '${_remote.kk ? "Жеткізу" : "Доставка"} · ${tenge(_shipping)}';
+
   String? _pdfStatus;
   bool _chatFailed = false;
 
   @override
   void dispose() {
+    if (!_sent && _busy != _Action.chat) {
+      MobileSync.instance.journey('abandon');
+    }
     _name.dispose();
     _city.dispose();
     _phone.dispose();
@@ -118,7 +181,8 @@ class _OrderSheetState extends State<OrderSheet> {
       phone: _phone.text.trim(),
       comment: _comment.text.trim(),
       quantity: _qty,
-      price: widget.price ?? 0,
+      price: _price,
+      shipping: _shipping,
       translate: (key) => L10n.forLanguage(language, key),
     );
     final box = button.findRenderObject()! as RenderBox;
@@ -150,9 +214,19 @@ class _OrderSheetState extends State<OrderSheet> {
     });
   }
 
+  Future<void> _rememberCity(String city) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('order.city', city);
+      if (StorePush.enabled.value) await StorePush.sync();
+    } catch (_) {
+      // Failure to cache a notification preference cannot undo a confirmed order.
+    }
+  }
+
   Future<void> _submit() async {
-    if (_busy != null) return;
-    if (!widget.productOrder) {
+    if (!_canSubmit) return;
+    if (!widget.productOrder || _crm) {
       final invalid = _formKey.currentState!.validateGranularly();
       if (invalid.isNotEmpty) {
         await Scrollable.ensureVisible(invalid.first.context, alignment: 0.2);
@@ -161,6 +235,9 @@ class _OrderSheetState extends State<OrderSheet> {
     }
     final title = L10n.t(context, widget.orderTitle);
     final kk = L10n.isKk(context);
+    final qty = _qty, amount = _amount;
+    final item = widget.itemId;
+    final city = _city.text.trim();
     final message = widget.productOrder
         ? productOrderMessage(
             title: title,
@@ -168,20 +245,22 @@ class _OrderSheetState extends State<OrderSheet> {
             category: widget.category == null
                 ? null
                 : L10n.t(context, widget.category!),
-            price: widget.price,
+            price: _price,
             oldPrice: widget.oldPrice,
             includes: [
               for (final item in widget.includes) L10n.t(context, item),
             ],
-            quantity: _qty,
+            quantity: qty,
+            shipping: _shipping,
           )
         : orderMessage(
             product: title,
             kk: kk,
-            price: widget.price,
-            quantity: _qty,
+            price: _price,
+            quantity: qty,
+            shipping: _shipping,
             name: _name.text.trim(),
-            city: _city.text.trim(),
+            city: city,
             phone: _phone.text.trim(),
             comment: _comment.text.trim(),
             design: widget.design,
@@ -189,21 +268,80 @@ class _OrderSheetState extends State<OrderSheet> {
     setState(() {
       _busy = _Action.chat;
       _chatFailed = false;
+      _failure = null;
     });
-    final opened = await openWhatsApp(message);
+    if (_crm) {
+      try {
+        await MobileSync.instance.order({
+          'id': _orderId,
+          'item': item,
+          'qty': qty,
+          'amount': amount,
+          'code': _code,
+          'revision': _initialRevision,
+          'name': _name.text.trim(),
+          'phone': _phone.text.trim(),
+          'city': city,
+          'school': _school,
+          'grade': _grade,
+          'note': _comment.text.trim(),
+          'design': [
+            widget.design ?? '',
+            _additional,
+            if (_shipping > 0) _delivery,
+          ].join('\n'),
+          'selections': widget.pdfDesign?.custom.keys.toList() ?? [],
+          if (widget.pdfRibbon != null && widget.pdfRibbon!.length < 1040000)
+            'preview': base64Encode(widget.pdfRibbon!),
+        });
+      } catch (_) {
+        if (mounted) {
+          setState(() {
+            _busy = null;
+            _failure = kk
+                ? 'Тапсырыс расталмады. Байланыс пен бағаны тексеріңіз.'
+                : 'Заказ не подтверждён. Проверьте связь и цену.';
+          });
+        } else {
+          MobileSync.instance.journey('abandon');
+        }
+        return;
+      }
+      _sent = true;
+      MobileSync.instance.journey('sent');
+      unawaited(_rememberCity(city));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${kk ? "Тапсырыс қабылданды" : "Заказ принят"} #${_orderId.substring(0, 8)}',
+          ),
+        ),
+      );
+      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+      return;
+    }
+    final opened = await openWhatsApp(
+      [message, if (_additional.isNotEmpty) _additional].join('\n'),
+    );
     if (opened) {
+      _sent = true;
       MobileSync.instance.track(
         AppEvent.whatsapp,
-        itemId: widget.itemId,
-        quantity: _qty,
-        amount: (widget.price ?? 0) * _qty,
+        itemId: item,
+        quantity: qty,
+        amount: amount,
       );
+    } else if (!mounted) {
+      MobileSync.instance.journey('abandon');
     }
     if (!mounted) return;
     if (opened) {
       final messenger = ScaffoldMessenger.of(context);
       final text = L10n.t(context, 'Заявка открыта в WhatsApp');
-      Navigator.of(context).pop();
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
       messenger.showSnackBar(SnackBar(content: Text(text)));
     } else {
       setState(() {
@@ -220,7 +358,7 @@ class _OrderSheetState extends State<OrderSheet> {
     final text = theme.textTheme;
     final caption = text.bodySmall?.copyWith(color: colors.onSurfaceVariant);
     final category = widget.category;
-    final price = widget.price;
+    final price = widget.price == null ? null : _price;
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -231,6 +369,7 @@ class _OrderSheetState extends State<OrderSheet> {
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
           child: Form(
             key: _formKey,
+            onChanged: _formStarted,
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,10 +434,62 @@ class _OrderSheetState extends State<OrderSheet> {
                   child: _QuantityRow(
                     value: _qty,
                     price: price,
-                    onChanged: (value) => setState(() => _qty = value),
+                    onChanged: (value) {
+                      _formStarted();
+                      setState(() => _qty = value);
+                    },
                   ),
                 ),
-                if (!widget.productOrder) ...[
+                if (_remote.rows('rules').any((r) => r['code'] != ''))
+                  TextFormField(
+                    decoration: const InputDecoration(labelText: 'Промокод'),
+                    maxLength: 50,
+                    onChanged: (v) => setState(() => _code = v),
+                  ),
+                for (final k in ['colors', 'sizes'])
+                  if ((_opt[k] ?? '') != '')
+                    DropdownButtonFormField<String>(
+                      decoration: InputDecoration(
+                        labelText: k == 'colors'
+                            ? (_remote.kk ? 'Түс' : 'Цвет')
+                            : (_remote.kk ? 'Өлшем' : 'Размер'),
+                      ),
+                      items: [
+                        for (final option
+                            in (_opt[k] as String)
+                                .split(',')
+                                .map((s) => s.trim())
+                                .where((s) => s.isNotEmpty)
+                                .toSet())
+                          DropdownMenuItem(value: option, child: Text(option)),
+                      ],
+                      onChanged: (v) => setState(() {
+                        if (k == 'colors') {
+                          _color = v ?? '';
+                        } else {
+                          _size = v ?? '';
+                        }
+                      }),
+                    ),
+                if (_additional.isNotEmpty) Text(_additional),
+                if (_shipping > 0) Text(_delivery),
+                if (_crm) ...[
+                  TextFormField(
+                    decoration: InputDecoration(
+                      labelText: _remote.kk ? 'Мектеп' : 'Школа',
+                    ),
+                    maxLength: 150,
+                    onChanged: (v) => _school = v,
+                  ),
+                  TextFormField(
+                    decoration: InputDecoration(
+                      labelText: _remote.kk ? 'Сынып' : 'Класс',
+                    ),
+                    maxLength: 40,
+                    onChanged: (v) => _grade = v,
+                  ),
+                ],
+                if (!widget.productOrder || _crm) ...[
                   const SizedBox(height: 24),
                   Text(L10n.t(context, 'Контакты'), style: text.titleMedium),
                   const SizedBox(height: 16),
@@ -341,7 +532,7 @@ class _OrderSheetState extends State<OrderSheet> {
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          tenge(price * _qty),
+                          tenge(_amount),
                           style: text.titleLarge?.copyWith(
                             fontWeight: FontWeight.w700,
                             color: colors.primary,
@@ -359,22 +550,59 @@ class _OrderSheetState extends State<OrderSheet> {
                   ),
                   const SizedBox(height: 8),
                 ],
+                if (_crm)
+                  CheckboxListTile(
+                    value: _consent,
+                    onChanged: (v) => setState(() => _consent = v ?? false),
+                    title: Text(
+                      _remote.kk
+                          ? 'Тапсырысты өңдеу үшін деректерімді дүкенге жіберуге келісемін'
+                          : 'Согласен отправить данные магазину для обработки заказа',
+                    ),
+                  ),
+                if (_failure != null)
+                  Text(_failure!, style: TextStyle(color: colors.error)),
+                if (_remote.app['paused'] == true)
+                  Text(
+                    _remote.kk
+                        ? 'Тапсырыс қабылдау тоқтатылды'
+                        : 'Приём заказов приостановлен',
+                  ),
+                if (_opt['stock'] != null && _qty > _opt['stock'])
+                  Text(
+                    _remote.kk
+                        ? 'Қоймада жеткіліксіз'
+                        : 'Недостаточно на складе',
+                  ),
+                if (_initialRevision != AppState.of(context).store.revision)
+                  Text(
+                    _remote.kk
+                        ? 'Каталог жаңарды. Қайта ашыңыз.'
+                        : 'Каталог обновлён. Откройте заново.',
+                  ),
                 FilledButton.icon(
-                  onPressed: _busy == null ? _submit : null,
+                  onPressed: _canSubmit ? _submit : null,
                   icon: _busy == _Action.chat
                       ? const _Progress()
                       : const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-                  label: Text(L10n.t(context, 'Открыть WhatsApp')),
+                  label: Text(
+                    _remote.text(_remote.app, 'button').isNotEmpty
+                        ? _remote.text(_remote.app, 'button')
+                        : _crm
+                        ? (_remote.kk ? 'Тапсырыс беру' : 'Оформить заказ')
+                        : L10n.t(context, 'Открыть WhatsApp'),
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  L10n.t(
-                    context,
-                    'Отправьте готовую заявку в чате с менеджером.',
+                if (!_crm)
+                  Text(
+                    L10n.t(
+                      context,
+                      'Отправьте готовую заявку в чате с менеджером.',
+                    ),
+                    style: caption,
                   ),
-                  style: caption,
-                ),
-                if (!widget.productOrder) ...[
+                if (!widget.productOrder || _crm) ...[
                   const SizedBox(height: 8),
                   Text(
                     L10n.t(
@@ -578,7 +806,7 @@ class _QuantityRow extends StatelessWidget {
                 tooltip: L10n.t(context, 'Увеличить количество'),
                 icon: const Icon(Icons.add_rounded, size: 20),
                 color: colors.primary,
-                onPressed: () => onChanged(value + 1),
+                onPressed: value < 9999 ? () => onChanged(value + 1) : null,
               ),
             ],
           ),

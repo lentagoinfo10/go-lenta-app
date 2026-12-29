@@ -1,7 +1,9 @@
 # GO LENTA API
 
 JSON in both directions. All times in ISO 8601 UTC. Report days use Asia/Almaty.
-Admin and app servers listen on loopback at ports 8790 and 8791 respectively.
+Local admin and app servers use loopback ports 8790 and 8791 respectively.
+The hosted panel serves both on https://go-lenta-admin.vercel.app with
+separate route and cookie checks. Mobile routes start with /api/app/.
 
 ## Content
 
@@ -66,14 +68,14 @@ from Flutter assets and Lucide at /vendor/lucide.min.js from admin/node_modules/
 Use same origin JSON, session cookies, no CORS. Errors have {"error":"message"}.
 Return HTTP 401 for unauthorized, 409 for revision conflict.
 
-* GET /api/session → {"authenticated":true} or false
-* POST /api/login {"password":"..."} → {"ok":true}
+* GET /api/session → {"authenticated":true} or false. Staff sessions also carry worker=true.
+* POST /api/login {"password":"...","name":"..."} → {"ok":true}. Omit name for the administrator.
 * POST /api/logout {} → {"ok":true}
 * POST /api/password {"currentPassword":"...","newPassword":"..."} → {"ok":true} retain current session
 * GET /api/config → complete content object including hidden entries
 * PUT /api/config → takes complete object with current revision, returns complete updated object with incremented revision
 * GET /api/images → {"images":["assets/img/...","/uploads/..."]} containing available images
-* POST /api/images → raw binary PNG/JPEG/WebP, Content-Type image/* as appropriate, max 5MB, returns {"image":"/uploads/..."}
+* POST /api/images → raw binary PNG/JPEG/WebP, Content-Type image/* as appropriate, max 4 MiB online, returns {"image":"/uploads/..."}
 * GET /api/stats?days=7 (or 14 or 30) → object described below
 * PATCH /api/inquiries/:id {"status":"new|processing|done|cancelled"} → {"ok":true}
 
@@ -92,3 +94,33 @@ daily is ascending, zero-filled including today. totalUsers, users, inquiries ar
 all time. Other metrics use the selected period. users and inquiries newest first.
 recent contains the latest 20 events. Identifiers in admin responses are shortened
 to 12 characters except inquiry ids. Stats arrays must be present even when empty.
+
+## Application settings and orders
+
+The public config can include a `studio` object. Its fields, roles, order stages,
+and price calculation are defined in [public/schema.js](public/schema.js). The
+mobile client receives published values only. Do not put secrets in the config.
+Products use their stable IDs. Custom designs use `design-flat` or `design-scarf`.
+
+On the private port, GET /api/studio returns the profile, role-specific data
+and the draft version. PUT /api/studio takes `{version, data, publish}`, where
+data is the full configuration including its revision. Publishing requires
+administrator access. POST /api/restore takes `{id, revision, version}` and
+restores a snapshot into the draft. Conflicting edits return 409.
+
+* POST /api/worker adds a worker with name, role and password. Passing
+  `{name, remove:true}` revokes access.
+* POST /api/fonts accepts binary TTF or OTF up to 4 MiB.
+* GET /api/orders lists CRM orders with fields filtered by role. POST adds a
+  manual order. PATCH requires an id and version with the editable fields
+  for that role. GET /api/preview?id=... returns the preview separately.
+
+On the mobile port, POST /api/app/activity updates the last installation state
+and POST /api/app/journey records form stages and banner clicks. Keep customer
+details out of these endpoints. With CRM enabled the client separately requests
+consent before POST /api/app/orders. This request includes the customer's
+contact and design details. The server recalculates the total from the published
+revision, item, quantity, promo code, selections and delivery price. The client
+reuses the same order id to retry after a lost response.
+
+See [README.md](README.md) for configuration and deployment.

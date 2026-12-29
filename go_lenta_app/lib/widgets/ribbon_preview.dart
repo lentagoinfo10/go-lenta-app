@@ -1,3 +1,5 @@
+import 'store_image.dart';
+import '../data/studio.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,6 +20,7 @@ enum RibbonKind {
 /// Artwork dimensions are expressed in millimetres for display and PDF.
 class RibbonDesign {
   const RibbonDesign({
+    this.custom = const {},
     this.kind = RibbonKind.flat,
     this.mainText = 'Jas tulek 2027',
     this.name = 'Armankyzy Alua',
@@ -33,6 +36,9 @@ class RibbonDesign {
     this.border = 'lines',
   });
 
+  final Map<int, Map> custom;
+  int get surcharge =>
+      custom.values.fold<int>(0, (n, r) => n + (r['extra'] as int));
   final RibbonKind kind;
   final String mainText;
   final String name;
@@ -52,11 +58,45 @@ class RibbonDesign {
     RibbonKind.scarf => const Size(scarfLengthMm, scarfWidthMm),
   };
 
-  RibbonColor get fill => ribbonColors[fillIndex];
-  RibbonFont get font => ribbonFonts[fontIndex];
-  InkColor get ink => inkColors[inkIndex];
+  RibbonColor get fill {
+    final r = custom.values
+        .where((v) => ['Түс', 'Мата'].contains(v['kind']))
+        .lastOrNull;
+    return r == null
+        ? ribbonColors[fillIndex]
+        : RibbonColor(
+            0,
+            r['name'],
+            Studio.color(r['color']) ?? ribbonColors[fillIndex].color,
+          );
+  }
+
+  RibbonFont get font {
+    final r = custom.values.where((v) => v['kind'] == 'Шрифт').firstOrNull;
+    return r == null
+        ? ribbonFonts[fontIndex]
+        : ribbonFonts
+                  .where((f) => f.name == r['value'] || f.family == r['value'])
+                  .firstOrNull ??
+              RibbonFont(
+                r['name'],
+                (r['font'] ?? '') != '' ? r['font'] : r['value'],
+              );
+  }
+
+  InkColor get ink {
+    final r = custom.values.where((v) => v['kind'] == 'Жазу түсі').firstOrNull;
+    return r == null
+        ? inkColors[inkIndex]
+        : InkColor(
+            'custom',
+            r['name'],
+            Studio.color(r['color']) ?? inkColors[inkIndex].color,
+          );
+  }
 
   RibbonDesign copyWith({
+    Map<int, Map>? custom,
     RibbonKind? kind,
     String? mainText,
     String? name,
@@ -72,6 +112,7 @@ class RibbonDesign {
     String? border,
   }) {
     return RibbonDesign(
+      custom: custom ?? this.custom,
       kind: kind ?? this.kind,
       mainText: mainText ?? this.mainText,
       name: name ?? this.name,
@@ -209,6 +250,36 @@ class RibbonPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photos = design.custom.values.where((r) => r['image'] != '');
+    if (photos.isEmpty) return artwork();
+    return Stack(
+      children: [
+        artwork(),
+        for (final r in photos)
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment(
+                r['position'] == 'Сол жақ'
+                    ? -.72
+                    : r['position'] == 'Оң жақ'
+                    ? 0.72
+                    : 0,
+                0,
+              ),
+              child: FractionallySizedBox(
+                heightFactor: .68,
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: StoreImage(r['image'], fit: BoxFit.contain),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget artwork() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = width ?? constraints.maxWidth;

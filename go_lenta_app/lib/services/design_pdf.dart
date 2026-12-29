@@ -24,6 +24,7 @@ class DesignPdfInfo {
     required this.comment,
     required this.quantity,
     required this.price,
+    this.shipping = 0,
     this.translate = _original,
   });
 
@@ -35,6 +36,8 @@ class DesignPdfInfo {
   final String comment;
   final int quantity;
   final int price;
+  final int shipping;
+  int get total => price * quantity + shipping;
   final String Function(String) translate;
 }
 
@@ -98,7 +101,7 @@ Future<Uint8List> buildDesignPdfBytes(DesignPdfInfo info) async {
   final t = info.translate;
   final ribbon = info.ribbon == null ? null : pw.MemoryImage(info.ribbon!);
   // В PT Sans нет символа тенге.
-  final total = tenge(info.price * info.quantity).replaceAll('₸', t('тг'));
+  String amount(int value) => tenge(value).replaceAll('₸', t('тг'));
   final contacts = <(String, String)>[
     if (info.customerName.isNotEmpty) (t('Заказчик'), info.customerName),
     if (info.city.isNotEmpty) (t('Город'), info.city),
@@ -155,7 +158,8 @@ Future<Uint8List> buildDesignPdfBytes(DesignPdfInfo info) async {
         pw.SizedBox(height: 16),
         _details([
           (t('Количество'), info.quantity.toString()),
-          if (info.price > 0) (t('Итого'), total),
+          if (info.shipping > 0) (t('Доставка'), amount(info.shipping)),
+          if (info.price > 0) (t('Итого'), amount(info.total)),
         ]),
         pw.SizedBox(height: 16),
         pw.Text(

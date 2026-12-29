@@ -1,12 +1,28 @@
 export const categories = ['9–11 сынып','4 сынып','Сәтен шарфтар','Мата шарфтар','Өзге аксессуарлар','Қоңыраулар','Банттар','Погондар'];
 export const pages = {
   overview: ['Шолу', 'layout-dashboard', 'Негізгі'],
+  app: ['Қолданба', 'smartphone', 'Негізгі'],
   analytics: ['Аналитика', 'chart-no-axes-combined', 'Негізгі'],
   users: ['Қолданушылар', 'users', 'Негізгі'],
-  inquiries: ['Өтінімдер', 'message-circle-more', 'Негізгі'],
+  insights: ['Белсенділік', 'activity', 'Негізгі'],
+  orders: ['Тапсырыстар', 'clipboard-list', 'Сатылым'],
+  inquiries: ['WhatsApp өтінімдері', 'message-circle-more', 'Сатылым'],
+  finance: ['Қаржы', 'wallet', 'Сатылым'],
   catalog: ['Ленталар', 'layers', 'Каталог'],
   accessories: ['Аксессуарлар', 'shopping-bag', 'Каталог'],
-  promos: ['Акциялар', 'megaphone', 'Каталог'],
+  categories: ['Санаттар', 'layout-grid', 'Каталог'],
+  items: ['Қойма және опциялар', 'boxes', 'Каталог'],
+  products: ['Бағалар мен реті', 'list-ordered', 'Каталог'],
+  rules: ['Жеңілдіктер', 'tags', 'Ілгерілету'],
+  promos: ['Акциялар', 'megaphone', 'Ілгерілету'],
+  links: ['Баннер сілтемелері', 'link', 'Ілгерілету'],
+  notices: ['Хабарламалар', 'bell', 'Ілгерілету'],
+  design: ['Конструктор', 'pen-tool', 'Мазмұн'],
+  texts: ['Мәтіндер', 'languages', 'Мазмұн'],
+  faq: ['Сұрақтар мен жауаптар', 'circle-help', 'Мазмұн'],
+  media: ['Медиа', 'images', 'Мазмұн'],
+  history: ['Өзгерістер тарихы', 'history', 'Жүйе'],
+  workers: ['Қызметкерлер', 'users-round', 'Жүйе'],
   settings: ['Баптаулар', 'settings-2', 'Жүйе']
 };
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -70,4 +86,35 @@ export function exportCsv(name, rows) {
   const a = Object.assign(document.createElement('a'), {href:url, download:name+'.csv'});
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Keep the native select as the source of truth when an editor resets its filters.
+export function filterBar(select, container) {
+  const bar = document.createElement('div');
+  bar.className = 'filter-bar';
+  bar.setAttribute('role','group');
+  bar.setAttribute('aria-label',select.getAttribute('aria-label'));
+  for (const option of select.options) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    const symbols={'':'layers',true:'eye',false:'eye-off',new:'inbox',processing:'clock-3',done:'check-check',cancelled:'circle-x',ru:'languages',kk:'languages'};
+    button.innerHTML = `<span>${icon(symbols[option.value],16)}${esc(option.text)}</span><strong></strong>`;
+    button.dataset.filter = option.value;
+    button.onclick = () => {
+      select.value = option.value;
+      select.dispatchEvent(new Event('change'));
+    };
+    bar.append(button);
+  }
+  select.hidden = true;
+  container.prepend(bar);
+  return (rows, field) => {
+    for (const button of bar.children) {
+      const value=button.dataset.filter;
+      const count=value ? rows.filter(r=>String(r[field])===value).length : rows.length;
+      button.querySelector("strong").textContent=number(count);
+      button.style.setProperty("--share", (rows.length?100*count/rows.length:0)+"%");
+      button.setAttribute('aria-pressed',String(button.dataset.filter === select.value));
+    }
+  };
 }

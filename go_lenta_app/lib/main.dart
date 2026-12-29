@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'services/push.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'widgets/studio_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry;
@@ -18,7 +22,15 @@ void main() async {
       'Manrope',
     ], await rootBundle.loadString('assets/fonts/manrope-OFL.txt'));
   });
+  try {
+    final info = await PackageInfo.fromPlatform();
+    actualBuild = int.tryParse(info.buildNumber) ?? actualBuild;
+  } catch (_) {
+    // Some platforms do not expose build metadata. Keep the bundled value.
+    debugPrint('Using bundled GO LENTA build number');
+  }
   await AppState.instance.load();
+  unawaited(StorePush.start());
   await MobileSync.instance.start();
   runApp(const GoLentaApp());
 }
@@ -32,10 +44,14 @@ class GoLentaApp extends StatelessWidget {
       builder: (context) {
         final state = AppState.of(context);
         return MaterialApp(
-          title: 'GO LENTA',
+          title: state.store.studio.brand,
+          builder: (_, child) => StudioGate(child: child!),
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(Brightness.light),
-          darkTheme: buildTheme(Brightness.dark),
+          theme: buildTheme(Brightness.light, brand: state.store.studio.accent),
+          darkTheme: buildTheme(
+            Brightness.dark,
+            brand: state.store.studio.accent,
+          ),
           themeMode: state.themeMode,
           home: const RootShell(),
         );
@@ -54,7 +70,27 @@ class RootShell extends StatefulWidget {
 class _RootShellState extends State<RootShell> {
   late int _index = widget.initialIndex;
   late final Set<int> _visited = {_index};
+  final seen = <String>{};
+  bool _checkingNotice = false;
+  @override
+  void initState() {
+    super.initState();
+    StorePush.item.addListener(_route);
+  }
+
+  void _route() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    StorePush.item.removeListener(_route);
+    super.dispose();
+  }
+
   void _open(int next) {
+    if (!AppState.instance.store.studio.nav.contains(next)) return;
+    MobileSync.instance.activity(tab: next);
     if (next == 1 && _index != next) {
       MobileSync.instance.track(AppEvent.designer);
     }
@@ -67,6 +103,28 @@ class _RootShellState extends State<RootShell> {
 
   @override
   Widget build(BuildContext context) {
+    final remote = AppState.of(context).store.studio;
+    if (!remote.nav.contains(_index)) {
+      _index = 0;
+      _visited.add(0);
+      MobileSync.instance.activity(tab: 0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (StorePush.item.value.isNotEmpty &&
+          AppState.instance.store.revision > 0) {
+        final id = StorePush.item.value;
+        StorePush.item.value = '';
+        follow(context, {'item': id});
+      } else if (!_checkingNotice) {
+        _checkingNotice = true;
+        try {
+          await checkNotice(context, remote, seen);
+        } finally {
+          _checkingNotice = false;
+        }
+      }
+    });
     final pages = [
       CatalogScreen(onOpenDesigner: () => _open(1)),
       const DesignerScreen(),

@@ -10,6 +10,30 @@ Map<String, dynamic> seed() =>
         as Map<String, dynamic>;
 
 void main() {
+  test('Studio shipping replaces free delivery only in default promos', () {
+    final data = seed();
+    data['studio'] = {
+      'app': {'shipping': 1500},
+    };
+    for (final kk in [true, false]) {
+      final store = Storefront.fromJson(data, kk: kk);
+      expect(store.deliveryInfo, tenge(1500));
+      expect(
+        store.home.firstWhere((p) => p.id == 'home-3').subtitle,
+        tenge(1500),
+      );
+      expect(
+        store.banners.firstWhere((p) => p.id == 'promo-3').title,
+        contains(tenge(1500)),
+      );
+    }
+    data['promos'].last['titleKk'] = 'Жаңа акция';
+    expect(
+      Storefront.fromJson(data, kk: true).banners.last.title,
+      'Жаңа акция',
+    );
+  });
+
   test('Public config preserves bundled products and localized promotions', () {
     final data = seed();
     final ru = Storefront.fromJson(data, kk: false);

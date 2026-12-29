@@ -1,3 +1,4 @@
+import '../services/mobile_sync.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -29,7 +30,7 @@ class _DesignerScreenState extends State<DesignerScreen> {
   static const _initial = RibbonDesign(fillIndex: 20, inkIndex: 2);
   int get _price {
     final store = AppState.instance.store;
-    return _isScarf ? store.scarfPrice : store.flatPrice;
+    return (_isScarf ? store.scarfPrice : store.flatPrice) + _design.surcharge;
   }
 
   final _main = TextEditingController(text: _initial.mainText);
@@ -68,9 +69,16 @@ class _DesignerScreenState extends State<DesignerScreen> {
     super.dispose();
   }
 
-  void _edit(RibbonDesign design) => setState(() => _design = design);
+  void _edit(RibbonDesign design) {
+    setState(() => _design = design);
+    MobileSync.instance.activity(
+      color: design.fill.name,
+      font: design.font.name,
+    );
+  }
 
   RibbonDesign _preset(DesignPreset preset) => _design.copyWith(
+    custom: const {},
     ornLeft: preset.left,
     ornRight: preset.right,
     fontIndex: preset.fontIndex,
@@ -163,7 +171,10 @@ class _DesignerScreenState extends State<DesignerScreen> {
         orderTitle: _t('${design.kind.label} — свой дизайн'),
         price: _price,
         initialQty: 15,
-        design: design.summaryFor(_t),
+        design: [
+          design.summaryFor(_t),
+          ...design.custom.values.map((r) => r['name']),
+        ].join('\n'),
         pdfDesign: design,
         pdfRibbon: ribbon,
       );
@@ -577,6 +588,23 @@ class _DesignerScreenState extends State<DesignerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        for (final (i, row) in AppState.of(
+          context,
+        ).store.studio.rows('design').indexed)
+          CheckboxListTile(
+            value: _design.custom.containsKey(i),
+            title: Text(row['name']),
+            subtitle: Text("${row['kind']} · +${row['extra']} ₸"),
+            onChanged: (v) {
+              final next = Map<int, Map>.of(_design.custom)
+                ..removeWhere((k, r) => r['kind'] == row['kind']);
+              if (v == true) next[i] = row;
+              if (v == true && row['kind'] == 'Шаблон') {
+                _main.text = row['value'];
+              }
+              _edit(_design.copyWith(custom: next, mainText: _main.text));
+            },
+          ),
         _heading('Готовые дизайны'),
         for (final preset in designPresets) _presetRow(preset),
       ],

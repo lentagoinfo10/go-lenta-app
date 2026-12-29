@@ -1,3 +1,5 @@
+import 'studio_widgets.dart';
+import '../services/mobile_sync.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -120,7 +122,14 @@ class _PromoCarouselState extends State<PromoCarousel>
                   padding: hero
                       ? const EdgeInsets.symmetric(horizontal: 16, vertical: 6)
                       : EdgeInsets.zero,
-                  child: _PromoCard(promo: widget.promos[index], hero: hero),
+                  child: GestureDetector(
+                    onTap: () {
+                      final p = widget.promos[index];
+                      MobileSync.instance.activity(banner: p.id);
+                      if (p.link != null) follow(context, p.link!);
+                    },
+                    child: _PromoCard(promo: widget.promos[index], hero: hero),
+                  ),
                 );
               },
             ),
